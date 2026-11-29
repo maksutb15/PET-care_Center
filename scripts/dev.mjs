@@ -9,9 +9,20 @@ const python = path.join(
   '.venv',
   process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python',
 )
-if (!existsSync(python)) {
-  console.error('Create the project Python environment first. See README.md.')
-  process.exit(1)
+const appUrl = 'http://127.0.0.1:5174/login'
+async function alreadyRunning(url, name, matches) {
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(5000),
+      redirect: 'manual',
+    })
+    if (response.ok && (await matches(response))) return true
+  } catch (error) {
+    if (error.cause?.code === 'ECONNREFUSED') return false
+  }
+  throw new Error(
+    `Cannot start ${name}: port ${new URL(url).port} is occupied or unresponsive. Check the process listening on that port.`,
+  )
 }
 const children = []
 function launch(command, args, env = {}) {
@@ -36,22 +47,33 @@ function stop(code) {
 }
 process.on('SIGINT', () => stop(0))
 process.on('SIGTERM', () => stop(0))
-launch(python, [
-  'backend/manage.py',
-  'runserver',
-  '127.0.0.1:8000',
-  '--noreload',
-  '--settings=settings.local',
-])
-launch(
-  process.execPath,
-  [
-    'node_modules/vite/bin/vite.js',
-    '--host',
-    '127.0.0.1',
-    '--port',
-    '5174',
-    '--strictPort',
-  ],
-  { VITE_DEMO_LOGIN: '1' },
-)
+try {
+  const [apiRunning, uiRunning] = await Promise.all([
+    alreadyRunning('http://127.0.0.1:8000/health/ready/', 'Django', async (response) => {
+      const { status, checks } = await response.json()
+      return status === 'ok' && checks?.database && checks.cache && checks.channels
+    }),
+    alreadyRunning(appUrl, 'Vite', async (response) => {
+      const html = await response.text()
+      return html.includes('<title>Pet Care Center</title>') && html.includes('/@vite/client')
+    }),
+  ])
+  if (!apiRunning && !existsSync(python)) {
+    throw new Error('Create the project Python environment first. See README.md.')
+  }
+  if (!apiRunning) {
+    launch(python, [
+      'backend/manage.py', 'runserver', '127.0.0.1:8000', '--noreload', '--settings=settings.local',
+    ])
+  }
+  if (!uiRunning) {
+    launch(process.execPath, [
+      'node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '5174', '--strictPort',
+    ], { VITE_DEMO_LOGIN: '1' })
+  }
+  console.log(apiRunning && uiRunning ? 'Pet Care Center is already running.' : 'Starting Pet Care Center.')
+  console.log(`Open ${appUrl}`)
+} catch (error) {
+  console.error(error.message)
+  stop(1)
+}
