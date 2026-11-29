@@ -1,5 +1,7 @@
 # Pet Care Center
 
+The working React frontend and Django API are included in this repository. See [Local setup on Windows](#local-setup-on-windows) to install and run both services.
+
 ## Project Overview
 
 Pet Care Center is a web-based veterinary clinic service that helps pet owners manage veterinary appointments and pet transportation.
@@ -82,3 +84,40 @@ The team uses:
 ## Project Goal
 
 The goal is to create a simple and manageable MVP that improves the process of booking veterinary services and arranging transportation for pets.
+
+## Local setup on Windows
+
+Install Node.js 22.12+ and Python 3.12+. From this directory in PowerShell, run the following once. If your Python launcher is named `py`, use `py -3.13 -m venv .venv` for the first command.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+.\.venv\Scripts\python.exe backend/manage.py migrate --settings=settings.local
+.\.venv\Scripts\python.exe backend/manage.py seed_prototype --settings=settings.local
+npm ci
+```
+
+Start both servers with `npm run dev:full`. Open [the local app](http://127.0.0.1:5174). Stop both servers with Ctrl+C. The single-process local configuration uses SQLite, an in-memory cache and an in-memory Channels layer. The standard backend configuration supports PostgreSQL and Redis. [Backend setup](backend/README.md)
+
+## Demonstration
+
+Select **Sign in** for Alex Morgan and Milo. To try a fresh owner, select **New here? Create an account**, add a pet and book a visit. Select a service, an available date and a time. On the next screen, use the checkbox beside **Request pickup & return** to include or skip transport.
+
+In another browser session, select **Open clinic workspace**, open **Transport**, review the request and choose an active driver. Enter capacity and estimated times. Approve the request, then mark pickup, arrival and return. The owner can leave the appointment detail page open to see changes.
+
+| Local demo account | Email | Password |
+| --- | --- | --- |
+| Pet owner | `alex@example.test` | `DemoOnly-2026!` |
+| Clinic administrator | `admin@petcare.example` | `DemoOnly-2026!` |
+| Clinic staff | `staff@petcare.example` | `DemoOnly-2026!` |
+
+The seed command creates fictional records and schedules the example visits on the next weekday. Run it only against a local demo database. Sample sign-in shortcuts are available in development with `VITE_DEMO_LOGIN=1`.
+
+## Integration details
+
+- Django authenticates requests with its token endpoint and checks record ownership and clinic membership. The browser keeps the token in session storage for that tab.
+- The clinic slots endpoint supplies available times in the clinic timezone. Booking creation sends the appointment and optional transport together. The API returns HTTP 409 if a selected slot has been taken.
+- The supplied API reserves successful appointments as `booked`, displayed as **Confirmed**. Transport begins as `requested`. Rejecting transport keeps the visit booked. Confirmed transport requires clinic coordination before a booking can be changed.
+- The transport detail screen refreshes from REST on authenticated WebSocket events. Open portals also refresh on focus and periodically. Authorized staff can approve or reject requests. The clinic administrator can advance the journey in the web interface.
+- The frontend forwards `/api/` and `/ws/` through Vite locally. For a deployment, build with `npm run build`, serve `dist/` with an SPA history fallback and forward those prefixes to Django. A separate API origin can be configured with `VITE_API_BASE_URL`. Set the allowed browser origins on the backend. [OpenAPI contract](backend/docs/openapi.yaml)
+

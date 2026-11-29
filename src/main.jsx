@@ -1,0 +1,369 @@
+import React, { useEffect, useState, useRef, useCallback } from 'react'
+import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/manrope'
+import './styles.css'
+import { formatDay, clock } from './data'
+import { loadWorkspace, request, session, setSession } from './api'
+import {
+  AppContext,
+  Brand,
+  Icon,
+  Badge,
+  Modal,
+  Button,
+  isActive,
+  useApp,
+  tripLabel,
+} from './ui'
+import Auth from './Auth'
+import { Overview, Catalogue, PetPage, VisitList } from './Owner'
+import { Booking, Status } from './Booking'
+import { Clinic, Review, StaffPets } from './Clinic'
+
+const navIcons = {
+  Overview: ['3640c', '58d2c'],
+  'My pets': ['6b9f9', 'cf3c9'],
+  Services: ['511e3', 'd8153'],
+  Appointments: ['db6fa', 'b5283'],
+  Transport: ['67277', 'ba4fd'],
+  'Pet records': ['6b9f9', 'cf3c9'],
+}
+function Shell({ children, section }) {
+  const { user, go, logout, visits, petFor, today } = useApp(),
+    staff = user.role === 'staff'
+  const [menu, setMenu] = useState(''),
+    [mobile, setMobile] = useState(false)
+  const links = staff
+    ? [
+        ['Overview', '/admin'],
+        ['Appointments', '/admin/appointments'],
+        ['Transport', '/admin/transport'],
+        ['Pet records', '/admin/pets'],
+        ['Services', '/admin/services'],
+      ]
+    : [
+        ['Overview', '/dashboard'],
+        ['My pets', '/pets'],
+        ['Services', '/services'],
+        ['Appointments', '/appointments'],
+        ['Transport', '/transport'],
+      ]
+  const notifications = visits.filter(
+    (v) =>
+      isActive(v) &&
+      (staff ? v.transport?.status === 'Requested' : v.date >= today),
+  )
+  return (
+    <div className="shell">
+      <aside className={'sidebar ' + (mobile ? 'expanded' : '')}>
+        <div className="side-head">
+          <Brand />
+          <button
+            className="mobile-menu"
+            aria-expanded={mobile}
+            onClick={() => setMobile(!mobile)}
+          >
+            Menu
+          </button>
+        </div>
+        <small className="workspace">
+          {staff ? 'CLINIC' : 'OWNER'} WORKSPACE
+        </small>
+        <nav>
+          {links.map(([title, path]) => (
+            <a
+              key={path}
+              href={path}
+              className={section === title ? 'active' : ''}
+              aria-current={section === title ? 'page' : undefined}
+              onClick={(e) => {
+                if (e.ctrlKey || e.metaKey) return
+                e.preventDefault()
+                go(path)
+                setMobile(false)
+              }}
+            >
+              <Icon id={navIcons[title][section === title ? 1 : 0]} />
+              {title}
+            </a>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <section className="help">
+            <Icon id="ebb21" />
+            <strong>
+              {staff ? 'Care, coordinated.' : 'Here for your pet.'}
+            </strong>
+            <small>
+              {staff
+                ? 'One clinic. One connected workflow.'
+                : 'Questions about your visit? Contact our clinic.'}
+            </small>
+          </section>
+          <button className="account" onClick={() => setMenu('account')}>
+            <Icon id="f1719" />
+            {user.name}
+          </button>
+        </div>
+      </aside>
+      <main className="content">
+        <div className="topbar">
+          <small>Pet Care Center / {staff ? 'Clinic' : section}</small>
+          <div className="row">
+            <button
+              className="icon-button"
+              aria-label="Notifications"
+              onClick={() => setMenu('alerts')}
+            >
+              <Icon id="7509f" />
+            </button>
+            <button className="portal" onClick={() => setMenu('account')}>
+              <Badge>{staff ? 'Staff' : 'Owner'} portal</Badge>
+            </button>
+          </div>
+        </div>
+        {children}
+      </main>
+      {menu && (
+        <Modal
+          title={menu === 'account' ? user.name : 'Notifications'}
+          onClose={() => setMenu('')}
+        >
+          {menu === 'account' ? (
+            <>
+              <p>{staff ? 'Clinic workspace' : 'Owner workspace'}</p>
+              <Button onClick={logout}>Sign out</Button>
+            </>
+          ) : (
+            <>
+              {notifications.length ? (
+                notifications.map((v) => (
+                  <button
+                    key={v.id}
+                    className="list-link"
+                    onClick={() => {
+                      setMenu('')
+                      go((staff ? '/admin/review/' : '/appointments/') + v.id)
+                    }}
+                  >
+                    <strong>
+                      {petFor(v)?.name} · {v.service}
+                    </strong>
+                    <small>
+                      {formatDay(v.date)} · {clock(v.time)} ·{' '}
+                      {tripLabel(v.transport)}
+                      {v.transport?.status === 'Confirmed' &&
+                        ' · ' + v.transport.window}
+                    </small>
+                  </button>
+                ))
+              ) : (
+                <p>No upcoming reminders.</p>
+              )}
+            </>
+          )}
+        </Modal>
+      )}
+    </div>
+  )
+}
+function App() {
+  const [path, setPath] = useState(location.pathname),
+    [authSession, setAuthSession] = useState(session),
+    [db, setDb] = useState(null),
+    [draft, setDraft] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const version = useRef(0)
+  const user = db?.user || authSession?.user
+  const refresh = useCallback(async () => {
+    const current = session()
+    if (!current) return
+    const seq = ++version.current
+    try {
+      const data = await loadWorkspace(current)
+      if (seq === version.current && session()?.token === current.token) {
+        setDb(data)
+        setLoadError('')
+      }
+    } catch (e) {
+      if (seq !== version.current || session()?.token !== current.token) return
+      if (e.status === 401) {
+        setSession(null)
+        setAuthSession(null)
+        setDb(null)
+        go('/login', true)
+      } else setLoadError(e.message)
+    }
+  }, [])
+  function go(to, replace = false) {
+    if (location.pathname !== to)
+      history[replace ? 'replaceState' : 'pushState']({}, '', to)
+    setPath(to)
+    window.scrollTo(0, 0)
+  }
+  useEffect(() => {
+    const pop = () => setPath(location.pathname)
+    window.addEventListener('popstate', pop)
+    return () => window.removeEventListener('popstate', pop)
+  }, [])
+  useEffect(() => {
+    if (!authSession) return
+    refresh()
+    const sync = () => {
+      if (!document.hidden) refresh()
+    }
+    const timer = setInterval(sync, 20000)
+    window.addEventListener('focus', sync)
+    const channel = new BroadcastChannel('petcare-updates')
+    channel.onmessage = sync
+    return () => {
+      clearInterval(timer)
+      channel.close()
+      window.removeEventListener('focus', sync)
+    }
+  }, [authSession, refresh])
+  const staff = user?.role === 'staff'
+  const auth = path === '/login' || path === '/register'
+  const fallback = !user ? '/login' : staff ? '/admin' : '/dashboard'
+  const redirect =
+    (!user && !auth) ||
+    path === '/' ||
+    (user && !auth && path.startsWith('/admin') !== staff)
+  useEffect(() => {
+    if (redirect) go(fallback, true)
+  }, [redirect, fallback, path])
+  const {
+    visits = [],
+    pets = [],
+    catalogue = [],
+    today = '',
+    drivers = [],
+    clinic,
+  } = db || {}
+  const petFor = (v) => pets.find((p) => p.id === v?.petId)
+  const accountFor = (v) =>
+    v?.ownerName ||
+    visits.find((a) => a.owner === v?.owner)?.ownerName ||
+    (v?.owner === user?.id ? user.name : 'Owner #' + v?.owner)
+  async function mutate(fn) {
+    const result = await fn()
+    const channel = new BroadcastChannel('petcare-updates')
+    channel.postMessage('changed')
+    channel.close()
+    await refresh()
+    return result
+  }
+  function login(next) {
+    setSession(next)
+    setDb(null)
+    setLoadError('')
+    setAuthSession(next)
+    setDraft(null)
+    go(next.user.role === 'staff' ? '/admin' : '/dashboard')
+  }
+  async function logout() {
+    try {
+      await request('auth/logout/', { method: 'POST' })
+    } catch (e) {
+      if (e.status !== 401) {
+        setLoadError(e.message)
+        return
+      }
+    }
+    ++version.current
+    setSession(null)
+    setAuthSession(null)
+    setDb(null)
+    setLoadError('')
+    setDraft(null)
+    go('/login')
+  }
+  function book(options = {}) {
+    setDraft(options)
+    go('/book')
+  }
+  let screen,
+    section = 'Overview'
+  const parts = path.split('/').filter(Boolean),
+    id = parts.at(-1)
+  if (redirect) screen = null
+  else if (auth) screen = <Auth key={path} register={path === '/register'} />
+  else if (!db || loadError)
+    screen = (
+      <main className="content">
+        <Brand />
+        <h2>
+          {loadError
+            ? 'Clinic connection interrupted'
+            : 'Loading your workspace…'}
+        </h2>
+        {loadError && (
+          <>
+            <p role="alert">{loadError}</p>
+            <Button onClick={refresh}>Retry</Button>
+            <Button onClick={logout}>Sign out</Button>
+          </>
+        )}
+      </main>
+    )
+  else {
+    if (path === '/dashboard') screen = <Overview />
+    else if (path === '/pets' || path.startsWith('/pets/')) {
+      section = 'My pets'
+      screen = <PetPage id={parts[1]} />
+    } else if (path.endsWith('/services')) {
+      section = 'Services'
+      screen = <Catalogue />
+    } else if (path === '/book' || path === '/book/transport') {
+      section = path === '/book' ? 'Appointments' : 'Transport'
+      screen = <Booking transport={path !== '/book'} />
+    } else if (!staff && parts[0] === 'appointments' && parts[1]) {
+      section = 'Appointments'
+      screen = <Status visit={visits.find((v) => v.id === id)} />
+    } else if (path === '/admin') {
+      screen = <Clinic />
+    } else if (staff && parts[1] === 'review') {
+      section = 'Transport'
+      screen = <Review key={id} visit={visits.find((v) => v.id === id)} />
+    } else if (path === '/admin/pets') {
+      section = 'Pet records'
+      screen = <StaffPets />
+    } else if (['appointments', 'transport'].includes(id)) {
+      section = id === 'transport' ? 'Transport' : 'Appointments'
+      screen = <VisitList key={path} transport={id === 'transport'} />
+    } else
+      screen = (
+        <>
+          <h1>Page unavailable</h1>
+          <Button onClick={() => go(fallback)}>Back to overview</Button>
+        </>
+      )
+    screen = <Shell section={section}>{screen}</Shell>
+  }
+  return (
+    <AppContext.Provider
+      value={{
+        user,
+        go,
+        login,
+        logout,
+        visits,
+        pets,
+        petFor,
+        accountFor,
+        catalogue,
+        today,
+        drivers,
+        clinic,
+        mutate,
+        refresh,
+        book,
+        draft,
+        setDraft,
+      }}
+    >
+      {screen}
+    </AppContext.Provider>
+  )
+}
+createRoot(document.getElementById('root')).render(<App />)

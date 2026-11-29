@@ -1,0 +1,13 @@
+Django>=6.0,<6.2
+djangorestframework>=3.16,<4
+Pillow>=11,<13
+channels>=4.3,<5
+channels-redis>=4.3,<5
+daphne>=4.2.3,<5
+redis>=5,<7
+dj-database-url>=2.3,<4
+psycopg[binary]>=3.2,<4
+whitenoise>=6.9,<7
+django-cors-headers>=4.7,<5
+drf-spectacular>=0.28,<1
+coverage>=7.6,<8

@@ -1,0 +1,258 @@
+import { localDay } from './data'
+
+const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
+export const demoEnabled =
+  import.meta.env.DEV && import.meta.env.VITE_DEMO_LOGIN === '1'
+export const demoEmail = 'alex@example.test'
+const sessionKey = 'petcare.api.session'
+export const session = () =>
+  JSON.parse(sessionStorage.getItem(sessionKey) || 'null')
+export function setSession(value) {
+  if (value) sessionStorage.setItem(sessionKey, JSON.stringify(value))
+  else sessionStorage.removeItem(sessionKey)
+}
+export async function request(
+  path,
+  { method = 'GET', body, token = session()?.token, signal } = {},
+) {
+  const headers = { Accept: 'application/json' }
+  if (token) headers.Authorization = 'Token ' + token
+  if (body) headers['Content-Type'] = 'application/json'
+  const response = await fetch(base + '/' + path, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+    signal,
+  })
+  if (response.status === 204) return null
+  const data = await response.json().catch(() => null)
+  if (!response.ok || data === null) {
+    const fields = Object.entries(data?.fields || {}).flatMap(([k, v]) =>
+      [].concat(v).map((x) => (k === 'non_field_errors' ? x : k + ': ' + x)),
+    )
+    const known = {
+      email_exists: 'An account with this email already exists.',
+      slot_conflict:
+        'This slot is no longer available. Please choose another time.',
+    }
+    const message =
+      known[data?.code] ||
+      fields.join(' ') ||
+      data?.detail ||
+      'The clinic server is unavailable. Please try again.'
+    throw Object.assign(new Error(message), {
+      status: response.status,
+      code: data?.code,
+    })
+  }
+  return data
+}
+async function list(path, token) {
+  const records = []
+  for (let page = 1; ; page++) {
+    const data = await request(
+      path + (path.includes('?') ? '&' : '?') + 'page_size=100&page=' + page,
+      { token },
+    )
+    if (Array.isArray(data)) return data
+    records.push(...data.results)
+    if (!data.next) return records
+  }
+}
+export function account(raw) {
+  const staff = ['admin', 'staff'].includes(raw.role)
+  return {
+    id: raw.id,
+    email: raw.email,
+    name:
+      [raw.first_name, raw.last_name].filter(Boolean).join(' ') || raw.email,
+    role: staff ? 'staff' : 'owner',
+    apiRole: raw.role,
+    clinic: raw.memberships?.find((m) =>
+      ['clinic_admin', 'clinic_staff'].includes(m.role),
+    )?.clinic,
+  }
+}
+export async function authenticate(email, password, name) {
+  if (name) {
+    const [first_name, ...rest] = name.trim().split(/\s+/)
+    await request('auth/register/', {
+      method: 'POST',
+      token: null,
+      body: { email, password, first_name, last_name: rest.join(' ') },
+    })
+  }
+  const result = await request('auth/login/', {
+    method: 'POST',
+    token: null,
+    body: { email, password },
+  })
+  return { user: account(result.user), token: result.token }
+}
+const statusNames = {
+  booked: 'Confirmed',
+  cancelled: 'Cancelled',
+  completed: 'Completed',
+  requested: 'Requested',
+  confirmed: 'Confirmed',
+  rejected: 'Rejected',
+  picked_up: 'Picked Up',
+  at_clinic: 'At Clinic',
+  returned: 'Returned',
+}
+const serviceThemes = {
+  'Wellness exam': ['Wellness', '8f7b5'],
+  Vaccination: ['Preventive care', 'b33e7'],
+  'Dental check': ['Preventive care', '8f7b5'],
+  'Skin & coat': ['Wellness', 'b33e7'],
+  'Diagnostic visit': ['Diagnostics', 'd97c1'],
+  'Follow-up visit': ['Wellness', 'e2d31'],
+  Checkup: ['Wellness', '8f7b5'],
+  Grooming: ['Wellness', 'b33e7'],
+  'Lab visit': ['Diagnostics', 'd97c1'],
+}
+const titleCase = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '')
+export async function loadWorkspace({ token }) {
+  const user = account(await request('auth/me/', { token }))
+  const clinics = await list('clinics/', token)
+  const clinic = clinics.find(
+    (c) => c.is_active && (!user.clinic || c.id === user.clinic),
+  )
+  if (!clinic) throw Error('No active clinic is available.')
+  const [petRows, serviceRows, visits, trips, drivers] = await Promise.all([
+    list('pets/', token),
+    list('services/', token),
+    list('appointments/', token),
+    list('transport/', token),
+    user.role === 'staff'
+      ? request('clinics/' + clinic.id + '/drivers/', { token })
+      : [],
+  ])
+  const today = localDay(clinic.timezone)
+  const catalogue = serviceRows
+    .filter((s) => s.is_active && s.clinic === clinic.id)
+    .map((s) => {
+      const [category, icon] = serviceThemes[s.name] || ['Wellness', '8f7b5']
+      return {
+        id: s.id,
+        name: s.name,
+        description: s.description,
+        minutes: s.duration_minutes,
+        price: s.price,
+        cost: Number(s.price) > 0 ? s.price + ' ₸' : '',
+        category,
+        icon,
+      }
+    })
+  const pets = petRows
+    .filter((p) => user.role !== 'staff' || p.clinic === clinic.id)
+    .map((p) => {
+      const birthday = p.date_of_birth,
+        age = birthday
+          ? Number(today.slice(0, 4)) -
+            Number(birthday.slice(0, 4)) -
+            Number(today.slice(5) < birthday.slice(5))
+          : null
+      return {
+        ...p,
+        species: titleCase(p.species),
+        size: titleCase(p.size),
+        age:
+          age === null
+            ? ''
+            : age === 0
+              ? 'Under 1 year'
+              : age + ' year' + (age === 1 ? '' : 's'),
+        weight: p.weight_kg ? Number(p.weight_kg) + ' kg' : '',
+      }
+    })
+  const byVisit = new Map(trips.map((t) => [t.appointment, t]))
+  const appointments = visits
+    .filter((v) => v.clinic === clinic.id)
+    .map((v) => {
+      const t = byVisit.get(v.id),
+        start = new Date(v.starts_at),
+        driver = drivers.find((d) => d.id === t?.assigned_driver)
+      return {
+        id: String(v.id),
+        owner: v.owner,
+        ownerName: v.owner_name,
+        petId: v.pet,
+        petName: v.pet_name,
+        service: v.service_name,
+        serviceId: v.service,
+        minutes: v.service_duration_minutes,
+        clinicName: v.clinic_name,
+        startsAt: v.starts_at,
+        date: localDay(clinic.timezone, start),
+        time: new Intl.DateTimeFormat('en-GB', {
+          timeZone: clinic.timezone,
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(start),
+        status: statusNames[v.status],
+        paymentStatus: v.payment_status,
+        transport: t
+          ? {
+              id: t.id,
+              status: statusNames[t.status],
+              pickup: t.pickup_address,
+              destination: t.return_address,
+              phone: t.contact_phone,
+              notes: t.handling_notes,
+              window: t.pickup_window || t.preferred_pickup,
+              preferred: t.preferred_pickup,
+              driverId: t.assigned_driver,
+              driver: driver
+                ? [driver.first_name, driver.last_name].join(' ')
+                : t.assigned_driver
+                  ? 'Driver #' + t.assigned_driver
+                  : '',
+              capacity: t.vehicle_capacity,
+              returnTime: t.estimated_return,
+              reason: t.rejection_reason,
+            }
+          : null,
+      }
+    })
+  return {
+    user,
+    clinic,
+    today,
+    pets,
+    catalogue,
+    drivers,
+    visits: appointments.sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+  }
+}
+export function fetchSlots(clinicId, serviceId, date, signal) {
+  return request(
+    'clinics/' +
+      clinicId +
+      '/slots/?' +
+      new URLSearchParams({ service: serviceId, date }),
+    { signal },
+  )
+}
+export async function saveBooking(data, clinic, service) {
+  if (data.editId)
+    return request('appointments/' + data.editId + '/reschedule/', {
+      method: 'POST',
+      body: { starts_at: data.startsAt },
+    })
+  const body = {
+    clinic: clinic.id,
+    pet: data.petId,
+    service: service.id,
+    starts_at: data.startsAt,
+  }
+  if (data.withTransport)
+    body.transport = {
+      pickup_address: data.trip.pickup.trim(),
+      return_address: data.trip.destination.trim(),
+      contact_phone: data.trip.phone.trim(),
+      handling_notes: data.trip.notes,
+      preferred_pickup: data.trip.window,
+    }
+  return request('appointments/', { method: 'POST', body })
+}
