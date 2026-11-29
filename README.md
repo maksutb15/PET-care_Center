@@ -97,7 +97,7 @@ python -m venv .venv
 npm ci
 ```
 
-Start the app with `npm run dev:full`. The command reuses running Pet Care Center services, starts any missing service and prints the [local sign-in link](http://127.0.0.1:5174/login). Ctrl+C stops the services started by that terminal. The single-process local configuration uses SQLite, an in-memory cache and an in-memory Channels layer. The standard backend configuration supports PostgreSQL and Redis. [Backend setup](backend/README.md)
+Start the app with `npm run dev:full`. The command reuses running Pet Care Center services, starts any missing service and opens the [sign-in page](http://127.0.0.1:5174/login) in your default browser once both services are ready. Ctrl+C stops the services started by that terminal. The single-process local configuration uses SQLite, an in-memory cache and an in-memory Channels layer. The standard backend configuration supports PostgreSQL and Redis. [Backend setup](backend/README.md)
 
 ## Demonstration
 
