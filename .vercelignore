@@ -1,0 +1,13 @@
+.git
+.venv
+.npm-cache
+.env*
+.vscode
+.codex
+.agents
+backend
+scripts
+dist
+node_modules
+render.yaml
+README.md

@@ -7,8 +7,9 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from apps.booking.models import Appointment, Service, TransportRequest
-from apps.clinics.models import Clinic, ClinicMembership
+from apps.booking.models import Appointment, TransportRequest
+from apps.clinics.catalogue import initialize_catalogue
+from apps.clinics.models import ClinicMembership
 from apps.pets.models import Pet
 from apps.users.models import CustomUser
 
@@ -20,11 +21,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if not settings.DEBUG:
             raise CommandError("Prototype accounts are for local development only.")
-        clinic, _ = Clinic.objects.get_or_create(email="clinic@petcare.example", defaults={
-            "name": "Pet Care Center", "timezone": "Asia/Almaty", "city": "Almaty",
-            "address": "11 Demo Street", "phone": "+77000000000",
-            "opening_hours": {d: [["09:00", "18:00"]] for d in ("mon", "tue", "wed", "thu", "fri")},
-        })
+        clinic, catalogue = initialize_catalogue()
 
         def account(email, first, last, role=None):
             person, created = CustomUser.objects.get_or_create(email=email, defaults={"first_name": first, "last_name": last})
@@ -38,18 +35,6 @@ class Command(BaseCommand):
         account("admin@petcare.example", "Clinic", "administrator", ClinicMembership.Role.ADMIN)
         driver = account("driver@petcare.example", "Jordan", "Demo", ClinicMembership.Role.TRANSPORT)
         account("staff@petcare.example", "Clinic", "staff", ClinicMembership.Role.STAFF)
-        catalogue = {}
-        for name, minutes, description in [
-            ("Wellness exam", 30, "A full health check and time to ask your questions."),
-            ("Vaccination", 20, "Routine protection, based on your pet’s needs."),
-            ("Dental check", 30, "A comfortable first look at oral health."),
-            ("Skin & coat", 30, "Help with itching, irritation and coat changes."),
-            ("Diagnostic visit", 45, "An assessment and a plan for further tests."),
-            ("Follow-up visit", 20, "Review progress and discuss the next steps."),
-        ]:
-            catalogue[name], _ = Service.objects.get_or_create(clinic=clinic, name=name, defaults={
-                "duration_minutes": minutes, "description": description,
-            })
         zone = ZoneInfo(clinic.timezone)
         day = timezone.localdate(timezone=zone) + timedelta(days=1)
         while day.weekday() >= 5:

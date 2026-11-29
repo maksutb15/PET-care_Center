@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: pet-care-group11-api
+    runtime: docker
+    rootDir: backend
+    region: frankfurt
+    plan: free
+    healthCheckPath: /health/ready/
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: settings.cloud
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: CLINIC_ADMIN_PASSWORD
+        generateValue: true
+      - key: FRONTEND_ORIGIN
+        value: https://pet-care-center-group11.vercel.app
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: pet-care-group11-cache
+          property: connectionString
+  - type: keyvalue
+    name: pet-care-group11-cache
+    region: frankfurt
+    plan: free
+    ipAllowList: []

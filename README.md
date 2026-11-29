@@ -2,6 +2,14 @@
 
 The working React frontend and Django API are included in this repository. See [Local setup on Windows](#local-setup-on-windows) to install and run both services.
 
+## Hosted configuration
+
+The [hosted frontend](https://pet-care-center-group11.vercel.app/login) is a Vite build on Vercel. Set `VITE_API_BASE_URL` in the Vercel production environment to the deployed Django origin followed by `/api`, then rebuild. The visit tracker opens its secure WebSocket on the same API host.
+
+`render.yaml` defines a free Docker web service and a private Key Value instance in Frankfurt. Supply the Supabase PostgreSQL **session pooler** connection URL (port 5432) as the Render secret `DATABASE_URL`. Set `FRONTEND_ORIGIN` to the exact HTTPS frontend origin. Django uses TLS and stores application tables in the `petcare` schema.
+
+On startup, the API migrates the database and initializes the clinic, six services and a driver. Owners register through the website. Clinic staff sign in as `admin@petcare.example` with the private initial password from Render's `CLINIC_ADMIN_PASSWORD`. Check `/health/ready/` on the API host for database, cache and channel readiness.
+
 ## Project Overview
 
 Pet Care Center is a web-based veterinary clinic service that helps pet owners manage veterinary appointments and pet transportation.
