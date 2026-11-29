@@ -12,13 +12,14 @@ const python = path.join(
 )
 const appUrl = 'http://127.0.0.1:5174/login'
 function openBrowser() {
-  const command = { win32: 'rundll32.exe', darwin: 'open' }[process.platform] || 'xdg-open'
-  const args = process.platform === 'win32' ? ['url.dll,FileProtocolHandler', appUrl] : [appUrl]
+  const command = { win32: 'powershell.exe', darwin: 'open' }[process.platform] || 'xdg-open'
+  const args = process.platform === 'win32'
+    ? ['-NoProfile', '-NonInteractive', '-Command', `Start-Process '${appUrl}' -ErrorAction Stop`]
+    : [appUrl]
   const browser = spawn(command, args, { stdio: 'ignore', windowsHide: true })
   const fallback = () => console.warn(`Open this link in your browser: ${appUrl}`)
   browser.once('error', fallback)
   browser.once('exit', (code) => { if (code) fallback() })
-  browser.unref()
 }
 async function alreadyRunning(url, name, matches) {
   try {
