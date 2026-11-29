@@ -28,6 +28,16 @@ class UserApiTests(TestCase):
         self.assertEqual(login.status_code, 200, login.data)
         self.assertIn("token", login.data)
 
+    def test_registration_accepts_a_single_name(self):
+        for email, surname in [("single@example.test", {"last_name": ""}), ("omitted@example.test", {})]:
+            with self.subTest(email=email):
+                response = self.client.post("/api/auth/register/", {
+                    "email": email, "first_name": "Aslan", "password": "StrongPassword444!", **surname,
+                })
+                self.assertEqual(response.status_code, 201, response.data)
+                self.assertEqual(response.data["first_name"], "Aslan")
+                self.assertEqual(response.data["last_name"], "")
+
     def test_invitations_require_clinic_admin_and_email_match(self):
         owner = CustomUser.objects.create_user("owner@example.com", "Pet", "Owner", "StrongPassword444!")
         self.client.force_authenticate(owner)

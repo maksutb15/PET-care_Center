@@ -36,7 +36,7 @@ class CustomUserManager(BaseUserManager):
             email:str,
             first_name:str,
             last_name:str,
-            password:str,
+            password:str | None,
             **kwargs:dict[str,Any],
     )-> 'CustomUser':
         """
@@ -47,9 +47,9 @@ class CustomUserManager(BaseUserManager):
                 message=_("Email field is required"),
                 code="email_empty"
             )
-        if not first_name or not last_name:
+        if not first_name:
             raise ValidationError(
-                message=_("Full name is required"),
+                message=_("First name is required"),
                 code="full_name_empty"
             )
         
@@ -66,8 +66,8 @@ class CustomUserManager(BaseUserManager):
         self,
         email:str,
         first_name:str,
-        last_name:str,
-        password:str,
+        last_name:str = "",
+        password:str | None = None,
         **kwargs:dict[str,Any],
     )->'CustomUser':
         """
@@ -88,8 +88,8 @@ class CustomUserManager(BaseUserManager):
             self,
             email:str,
             first_name:str,
-            last_name:str,
-            password:str,
+            last_name:str = "",
+            password:str | None = None,
             **kwargs:dict[str,Any],
     )-> 'CustomUser':
         """
@@ -131,6 +131,7 @@ class CustomUser(AbstractBaseUser,PermissionsMixin):
     )
     last_name = CharField(
         max_length=150,
+        blank=True,
         verbose_name=_("User_last_name")
     )
     is_active = BooleanField(
@@ -160,7 +161,7 @@ class CustomUser(AbstractBaseUser,PermissionsMixin):
         default="UTC"
     )
 
-    REQUIRED_FIELDS = ["first_name","last_name"]
+    REQUIRED_FIELDS = ["first_name"]
     USERNAME_FIELD = "email"
     objects = CustomUserManager()
 

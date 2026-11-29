@@ -6411,7 +6411,6 @@ components:
           maxLength: 100
         last_name:
           type: string
-          minLength: 1
           title: User_last_name
           maxLength: 150
         avatar:
@@ -6849,7 +6848,6 @@ components:
       - email
       - first_name
       - id
-      - last_name
     RegistrationRequest:
       type: object
       properties:
@@ -6865,7 +6863,6 @@ components:
           maxLength: 100
         last_name:
           type: string
-          minLength: 1
           title: User_last_name
           maxLength: 150
         password:
@@ -6875,7 +6872,6 @@ components:
       required:
       - email
       - first_name
-      - last_name
       - password
     ReminderResponse:
       type: object
@@ -7376,7 +7372,6 @@ components:
       - email
       - first_name
       - id
-      - last_name
       - memberships
       - role
     WebhookRequest:
