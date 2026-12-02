@@ -90,7 +90,16 @@ def refund_payment(payment, amount, actor):
         raise ValidationError({'amount': 'Refund must not exceed the remaining paid amount.'})
     refund = Refund.objects.create(payment=payment, amount=amount, actor=actor)
     if payment.method == Payment.Method.ONLINE:
-        refund.provider_reference = get_provider(payment.provider).refund(payment, refund)
+        if payment.provider == 'stripe':
+            from .card import stripe_api
+            session = stripe_api('checkout/sessions/' + payment.provider_reference)
+            result = stripe_api('refunds', {'payment_intent':session['payment_intent'],
+                'amount':int(amount*100)}, f'refund:{payment.pk}:{int(refunded*100)}:{int(amount*100)}')
+            if result.get('status') != 'succeeded':
+                raise ValidationError('Refund is awaiting confirmation from the card provider.')
+            refund.provider_reference = result['id']
+        else:
+            refund.provider_reference = get_provider(payment.provider).refund(payment, refund)
         refund.save(update_fields=['provider_reference'])
     transition(payment, Payment.Status.REFUNDED if refunded + amount == payment.amount else Payment.Status.PAID, actor)
     return refund
@@ -100,6 +109,17 @@ def cancel_target_payment(actor, **target):
     payment = Payment.objects.select_for_update().filter(**target).first()
     if payment is None:
         return
+    if payment.provider == 'stripe' and payment.status == Payment.Status.PENDING:
+        from .card import reconcile, stripe_api
+        if not payment.provider_reference:
+            raise ValidationError('Resume card checkout before cancelling, so the payment can be reconciled.')
+        path = 'checkout/sessions/' + payment.provider_reference
+        session = stripe_api(path)
+        reconcile(payment, session)
+        if session['status'] == 'open':
+            stripe_api(path + '/expire', {}, f'expire:{payment.provider_reference}')
+        elif session['status'] != 'expired' and payment.status != Payment.Status.PAID:
+            raise ValidationError('Card payment is processing. Try again after confirmation.')
     if payment.status == Payment.Status.PAID:
         refunded = payment.refunds.aggregate(total=Sum('amount'))['total'] or Decimal('0')
         remaining = payment.amount - refunded

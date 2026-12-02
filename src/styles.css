@@ -1,6 +1,11 @@
 @import 'tailwindcss';
 @theme {
   --font-sans: 'Manrope Variable', Manrope, sans-serif;
+  --color-surface: #fff;
+  --color-on-accent: #fff;
+  --color-hover: #f0f6f2;
+  --color-accent-hover: #1b573f;
+  --color-danger: #983d31;
   --color-ink: #173b32;
   --color-muted: #687b73;
   --color-green: #246b50;
@@ -9,6 +14,27 @@
   --color-line: #dfe7e1;
   --color-sand: #fcf0d9;
   --color-amber: #966321;
+}
+:root { color-scheme: light; }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-canvas: #101b18;
+  --color-surface: #192820;
+  --color-ink: #eaf5ee;
+  --color-muted: #b4c7bb;
+  --color-green: #92dbb2;
+  --color-on-accent: #123325;
+  --color-hover: #253e31;
+  --color-accent-hover: #b4eacb;
+  --color-mint: #213c2e;
+  --color-line: #40574a;
+  --color-sand: #413525;
+  --color-amber: #f2ca8d;
+  --color-danger: #ffaca2;
+}
+:root[data-theme='dark'] .icon:not(.companions) {
+  background: #e8f3eb;
+  border-radius: 6px;
 }
 @layer base {
   * {
@@ -117,7 +143,7 @@
     justify-content: space-between;
   }
   .btn {
-    @apply inline-flex items-center justify-center rounded-xl border border-line bg-white text-green;
+    @apply inline-flex items-center justify-center rounded-xl border border-line bg-surface text-green;
     min-height: 48px;
     min-width: min(148px, 100%);
     padding: 10px 22px;
@@ -130,15 +156,15 @@
   .history:hover,
   .filters button:hover,
   .quick button:hover {
-    background: #f0f6f2;
+    background: var(--color-hover);
   }
   .btn.primary,
   .dates .selected {
-    @apply bg-green text-white;
+    @apply bg-green text-on-accent;
     border-color: var(--color-green);
   }
   .btn.primary:hover {
-    background: #1b573f;
+    background: var(--color-accent-hover);
   }
   .btn.soft,
   .active,
@@ -193,7 +219,8 @@
   }
   .danger,
   .error {
-    color: #983d31;
+    white-space: pre-line;
+    color: var(--color-danger);
   }
   .error {
     font-size: 14px;
@@ -205,7 +232,7 @@
     min-height: 100vh;
   }
   .sidebar {
-    @apply flex flex-col bg-white;
+    @apply flex flex-col bg-surface;
     gap: 32px;
     padding: 24px;
     height: 100dvh;
@@ -282,7 +309,7 @@
     gap: 16px;
   }
   .card {
-    background: white;
+    background: var(--color-surface);
     border-radius: 24px;
     padding: 24px;
     box-shadow: inset 0 0 0 1px var(--color-line);
@@ -405,7 +432,7 @@
     border-radius: 12px;
     padding: 10px 16px;
     color: var(--color-ink);
-    background: white;
+    background: var(--color-surface);
     min-height: 48px;
     font: inherit;
   }
@@ -436,7 +463,7 @@
     font-size: 14px;
     font-weight: 600;
     border-radius: 12px;
-    background: white;
+    background: var(--color-surface);
     padding: 16px;
     color: var(--color-muted);
   }
@@ -470,7 +497,7 @@
     background: var(--color-green);
   }
   .dates .selected small {
-    color: white;
+    color: var(--color-on-accent);
   }
   .dates b {
     font-size: 22px;
@@ -554,7 +581,7 @@
     min-height: 100dvh;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    background: white;
+    background: var(--color-surface);
   }
   .welcome,
   .auth-panel {
@@ -593,7 +620,7 @@
     overflow: auto;
     border: 1px solid var(--color-line);
     border-radius: 24px;
-    background: white;
+    background: var(--color-surface);
     padding: 24px;
     color: var(--color-ink);
     box-shadow: 0 16px 64px #173b3228;
@@ -608,6 +635,23 @@
     font-size: 24px;
     padding: 0 8px;
   }
+}
+.preferences, .preferences label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.preferences { gap: 12px; }
+.preferences label { font-size: 13px; color: var(--color-muted); }
+.preferences select { width: auto; min-height: 36px; padding: 4px 8px; }
+.auth-panel > .preferences { align-self: flex-end; margin-bottom: 24px; }
+.topbar, .topbar .toolbar-actions { flex-wrap: wrap; align-items: center; }
+.steps li { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .welcome h1 { padding-right: 92px; }
+  .topbar .toolbar-actions { gap: 10px; }
+  .toolbar-actions .preferences { flex-basis: 100%; }
 }
 @media (max-width: 1200px) {
   .shell {
@@ -880,3 +924,6 @@
 .payment-summary { margin: 16px 0; padding-top: 12px; border-top: 1px solid #e0e8e3; }
 .payment-summary .btn { margin-top: 12px; }
 .table-wrap select { max-width: 220px; min-width: 170px; }
+
+.pet-portrait { width: min(100%, 260px); max-height: 260px; object-fit: contain; border-radius: 16px; }
+.shop-panel { min-width: 0; border: 0; padding: 0; }

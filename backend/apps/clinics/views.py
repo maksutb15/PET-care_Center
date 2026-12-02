@@ -17,6 +17,14 @@ from .serializers import ClinicSerializer, ClinicMembershipSerializer
 from .access import has_clinic_role, managed_clinic_ids, CLINIC_MANAGERS
 from .cache import public_catalogue_key, read_catalogue, store_catalogue
 
+class TeamRoleRequest(serializers.Serializer):
+    role = serializers.ChoiceField(choices=[ClinicMembership.Role.STAFF, ClinicMembership.Role.TRANSPORT])
+
+
+class TeamAccessResult(serializers.Serializer):
+    active = serializers.BooleanField()
+
+
 class ClinicViewSet(viewsets.ModelViewSet):
     serializer_class = ClinicSerializer
     http_method_names = ["get", "post", "patch", "head", "options"]
@@ -58,6 +66,22 @@ class ClinicViewSet(viewsets.ModelViewSet):
         if not has_clinic_role(self.request.user, self.get_object().pk, [ClinicMembership.Role.ADMIN]):
             raise PermissionDenied("Clinic administrator role required.")
         serializer.save()
+
+    @extend_schema(request=TeamRoleRequest, responses=TeamAccessResult)
+    @action(detail=True, methods=["post"], url_path="request-access")
+    def request_access(self, request, pk=None):
+        clinic = self.get_object()
+        data = TeamRoleRequest(data=request.data)
+        data.is_valid(raise_exception=True)
+        if not clinic.is_active:
+            raise serializers.ValidationError("Clinic is inactive.")
+        membership, _ = ClinicMembership.objects.get_or_create(
+            clinic=clinic, user=request.user,
+            defaults={"role": data.validated_data["role"], "is_active": False},
+        )
+        if membership.role != data.validated_data["role"]:
+            raise serializers.ValidationError("A different role already exists for this account. Contact the clinic administrator.")
+        return Response({"active": membership.is_active})
 
     @extend_schema(responses=DriverSummary(many=True))
     @action(detail=True, methods=["get"])

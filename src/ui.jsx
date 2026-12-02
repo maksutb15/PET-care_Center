@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef } from 'react'
 
+import { usePreferences } from './Preferences'
+
 export const AppContext = createContext(null)
 export const useApp = () => useContext(AppContext)
 export function Icon({ id, alt = '', className = '' }) {
@@ -50,13 +52,14 @@ export const Detail = ({ label, children }) => (
     <strong>{children}</strong>
   </div>
 )
-export const ErrorText = ({ message }) =>
-  message && (
-    <p role="alert" className="error">
-      {message}
-    </p>
+export function ErrorText({ message }) {
+  const { errorLabel } = usePreferences()
+  return message && (
+    <p role="alert" className="error">{errorLabel(message)}</p>
   )
+}
 export function Modal({ title, onClose, children }) {
+  const { tr } = usePreferences()
   const ref = useRef(null)
   useEffect(() => {
     const dialog = ref.current
@@ -73,7 +76,7 @@ export function Modal({ title, onClose, children }) {
     >
       <div className="between">
         <h2>{title}</h2>
-        <button aria-label="Close" onClick={onClose}>
+        <button aria-label={tr('Close')} onClick={onClose}>
           ×
         </button>
       </div>
@@ -82,6 +85,7 @@ export function Modal({ title, onClose, children }) {
   )
 }
 export function Steps({ active }) {
+  const { tr } = usePreferences()
   return (
     <ol className="steps">
       {['Visit details', 'Pickup & return', 'Confirmation'].map((name, i) => (
@@ -91,7 +95,7 @@ export function Steps({ active }) {
           aria-current={i === active ? 'step' : undefined}
         >
           <b>0{i + 1}</b>
-          {name}
+          {tr(name)}
         </li>
       ))}
     </ol>

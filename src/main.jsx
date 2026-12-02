@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/manrope'
 import './styles.css'
-import { formatDay, clock } from './data'
+import { PreferencesProvider, PreferenceControls, usePreferences } from './Preferences'
 import { loadWorkspace, request, session, setSession } from './api'
 import {
   AppContext,
@@ -16,6 +16,7 @@ import {
   tripLabel,
 } from './ui'
 import Auth from './Auth'
+import Pharmacy from './Pharmacy'
 import Driver from './Driver'
 import { Team, Join, Profile } from './Team'
 import { Overview, Catalogue, PetPage, VisitList } from './Owner'
@@ -23,6 +24,7 @@ import { Booking, Status } from './Booking'
 import { Clinic, Review, StaffPets } from './Clinic'
 
 const navIcons = {
+  Pharmacy: ['511e3', 'd8153'],
   'My trips': ['67277', 'ba4fd'],
   'Team': ['6b9f9', 'cf3c9'],
   'My account': ['6b9f9', 'cf3c9'],
@@ -34,6 +36,7 @@ const navIcons = {
   'Pet records': ['6b9f9', 'cf3c9'],
 }
 function Shell({ children, section }) {
+  const { tr, formatDay, clock } = usePreferences()
   const { user, go, logout, visits, petFor, today } = useApp(),
     staff = user.role === 'staff',
     driver = user.role === 'driver'
@@ -46,6 +49,7 @@ function Shell({ children, section }) {
         ['Transport', '/admin/transport'],
         ['Pet records', '/admin/pets'],
         ['Services', '/admin/services'],
+        ['Pharmacy', '/admin/pharmacy'],
         ...(user.apiRole === 'admin' ? [['Team', '/admin/team']] : []),
         ['My account', '/account'],
       ]
@@ -53,6 +57,7 @@ function Shell({ children, section }) {
         ['Overview', '/dashboard'],
         ['My pets', '/pets'],
         ['Services', '/services'],
+        ['Pharmacy', '/pharmacy'],
         ['Appointments', '/appointments'],
         ['Transport', '/transport'],
         ['My account', '/account'],
@@ -72,11 +77,11 @@ function Shell({ children, section }) {
             aria-expanded={mobile}
             onClick={() => setMobile(!mobile)}
           >
-            Menu
+            {tr('Menu')}
           </button>
         </div>
         <small className="workspace">
-          {driver ? 'DRIVER' : staff ? 'CLINIC' : 'OWNER'} WORKSPACE
+          {tr(driver ? 'Driver workspace' : staff ? 'Clinic workspace' : 'Owner workspace')}
         </small>
         <nav>
           {links.map(([title, path]) => (
@@ -93,7 +98,7 @@ function Shell({ children, section }) {
               }}
             >
               <Icon id={navIcons[title][section === title ? 1 : 0]} />
-              {title}
+              {tr(title)}
             </a>
           ))}
         </nav>
@@ -101,12 +106,12 @@ function Shell({ children, section }) {
           <section className="help">
             <Icon id="ebb21" />
             <strong>
-              {staff ? 'Care, coordinated.' : 'Here for your pet.'}
+              {staff ? tr('Care, coordinated.') : tr('Here for your pet.')}
             </strong>
             <small>
               {staff
-                ? 'One clinic. One connected workflow.'
-                : 'Questions about your visit? Contact our clinic.'}
+                ? tr('One clinic. One connected workflow.')
+                : tr('Questions about your visit? Contact our clinic.')}
             </small>
           </section>
           <button className="account" onClick={() => setMenu('account')}>
@@ -117,17 +122,18 @@ function Shell({ children, section }) {
       </aside>
       <main className="content">
         <div className="topbar">
-          <small>Pet Care Center / {staff ? 'Clinic' : section}</small>
-          <div className="row">
+          <small>Pet Care Center / {tr(staff ? 'Clinic' : section)}</small>
+          <div className="row toolbar-actions">
+            <PreferenceControls />
             <button
               className="icon-button"
-              aria-label="Notifications"
+              aria-label={tr('Notifications')}
               onClick={() => setMenu('alerts')}
             >
               <Icon id="7509f" />
             </button>
             <button className="portal" onClick={() => setMenu('account')}>
-              <Badge>{driver ? 'Driver' : user.apiRole === 'admin' ? 'Administrator' : staff ? 'Employee' : 'Owner'} portal</Badge>
+              <Badge>{tr(driver ? 'Driver workspace' : staff ? 'Clinic workspace' : 'Owner workspace')}</Badge>
             </button>
           </div>
         </div>
@@ -135,14 +141,14 @@ function Shell({ children, section }) {
       </main>
       {menu && (
         <Modal
-          title={menu === 'account' ? user.name : 'Notifications'}
+          title={menu === 'account' ? user.name : tr('Notifications')}
           onClose={() => setMenu('')}
         >
           {menu === 'account' ? (
             <>
-              <p>{driver ? 'Driver workspace' : staff ? 'Clinic workspace' : 'Owner workspace'}</p>
+              <p>{tr(driver ? 'Driver workspace' : staff ? 'Clinic workspace' : 'Owner workspace')}</p>
               <Button onClick={() => { setMenu(''); go('/account') }}>My account</Button>
-              <Button onClick={logout}>Sign out</Button>
+              <Button onClick={logout}>{tr('Sign out')}</Button>
             </>
           ) : (
             <>
@@ -157,18 +163,18 @@ function Shell({ children, section }) {
                     }}
                   >
                     <strong>
-                      {petFor(v)?.name} · {v.service}
+                      {petFor(v)?.name} · {tr(v.service)}
                     </strong>
                     <small>
                       {formatDay(v.date)} · {clock(v.time)} ·{' '}
-                      {tripLabel(v.transport)}
+                      {tr(tripLabel(v.transport))}
                       {v.transport?.status === 'Confirmed' &&
                         ' · ' + v.transport.window}
                     </small>
                   </button>
                 ))
               ) : (
-                <p>No upcoming reminders.</p>
+                <p>{tr('No upcoming reminders.')}</p>
               )}
             </>
           )}
@@ -178,6 +184,7 @@ function Shell({ children, section }) {
   )
 }
 function App() {
+  const { tr, errorLabel } = usePreferences()
   const [path, setPath] = useState(location.pathname),
     [authSession, setAuthSession] = useState(session),
     [db, setDb] = useState(null),
@@ -234,7 +241,7 @@ function App() {
   }, [authSession, refresh])
   const staff = user?.role === 'staff'
   const driver = user?.role === 'driver'
-  const auth = ['/login', '/clinic/login', '/driver/login', '/register', '/join'].includes(path)
+  const auth = ['/login', '/clinic/login', '/driver/login', '/driver/register', '/clinic/register', '/register', '/join', '/forgot-password'].includes(path)
   const fallback = !user ? '/login' : driver ? '/driver' : staff ? '/admin' : '/dashboard'
   const redirect =
     (!user && !auth) ||
@@ -258,7 +265,7 @@ function App() {
   const accountFor = (v) =>
     v?.ownerName ||
     visits.find((a) => a.owner === v?.owner)?.ownerName ||
-    (v?.owner === user?.id ? user.name : 'Owner #' + v?.owner)
+    (v?.owner === user?.id ? user.name : tr('Owner') + ' #' + v?.owner)
   async function mutate(fn) {
     const result = await fn()
     const channel = new BroadcastChannel('petcare-updates')
@@ -302,21 +309,22 @@ function App() {
     id = parts.at(-1)
   if (redirect) screen = null
   else if (path === '/join') screen = <Join />
-  else if (auth) screen = <Auth key={path} register={path === '/register'} clinic={path === '/clinic/login'} driver={path === '/driver/login'} />
+  else if (auth) screen = <Auth key={path} recovery={path === '/forgot-password'} register={path.endsWith('/register')} clinic={path.startsWith('/clinic/')} driver={path.startsWith('/driver/')} />
   else if (!db || loadError)
     screen = (
       <main className="content">
         <Brand />
+        <PreferenceControls />
         <h2>
           {loadError
-            ? 'Clinic connection interrupted'
-            : 'Loading your workspace…'}
+            ? tr('Clinic connection interrupted')
+            : tr('Loading your workspace…')}
         </h2>
         {loadError && (
           <>
-            <p role="alert">{loadError}</p>
-            <Button onClick={refresh}>Retry</Button>
-            <Button onClick={logout}>Sign out</Button>
+            <p role="alert">{errorLabel(loadError)}</p>
+            <Button onClick={refresh}>{tr('Retry')}</Button>
+            <Button onClick={logout}>{tr('Sign out')}</Button>
           </>
         )}
       </main>
@@ -325,6 +333,7 @@ function App() {
     if (path === '/account') { section = 'My account'; screen = <Profile /> }
     else if (path === '/driver') { section = 'My trips'; screen = <Driver /> }
     else if (path === '/admin/team') { section = 'Team'; screen = <Team /> }
+    else if (!driver && ['/pharmacy','/admin/pharmacy'].includes(path)) { section='Pharmacy'; screen=<Pharmacy /> }
     else if (path === '/dashboard') screen = <Overview />
     else if (path === '/pets' || path.startsWith('/pets/')) {
       section = 'My pets'
@@ -352,8 +361,8 @@ function App() {
     } else
       screen = (
         <>
-          <h1>Page unavailable</h1>
-          <Button onClick={() => go(fallback)}>Back to overview</Button>
+          <h1>{tr('Page unavailable')}</h1>
+          <Button onClick={() => go(fallback)}>{tr('Back to overview')}</Button>
         </>
       )
     screen = <Shell section={section}>{screen}</Shell>
@@ -386,4 +395,4 @@ function App() {
     </AppContext.Provider>
   )
 }
-createRoot(document.getElementById('root')).render(<App />)
+createRoot(document.getElementById('root')).render(<PreferencesProvider><App /></PreferencesProvider>)

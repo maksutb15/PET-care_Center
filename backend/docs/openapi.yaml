@@ -1132,6 +1132,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/clinics/{id}/request-access/:
+    post:
+      operationId: clinics_request_access_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Clinic.
+        required: true
+      tags:
+      - clinics
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeamRoleRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TeamRoleRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TeamRoleRequestRequest'
+        required: true
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamAccessResult'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/clinics/{id}/slots/:
     get:
       operationId: clinics_slots_retrieve
@@ -2431,6 +2501,68 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Refund'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/payments/card-checkout/:
+    post:
+      operationId: payments_card_checkout_create
+      tags:
+      - payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardTargetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CardTargetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CardTargetRequest'
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardResponse'
           description: ''
         '400':
           content:
@@ -5426,6 +5558,25 @@ components:
         * `booked` - Booked
         * `cancelled` - Cancelled
         * `completed` - Completed
+    CardResponse:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        paid:
+          type: boolean
+      required:
+      - paid
+    CardTargetRequest:
+      type: object
+      properties:
+        appointment:
+          type: integer
+          minimum: 1
+        order:
+          type: string
+          format: uuid
     Category:
       type: object
       properties:
@@ -5523,7 +5674,7 @@ components:
           format: email
           readOnly: true
         role:
-          $ref: '#/components/schemas/RoleEnum'
+          $ref: '#/components/schemas/Role1bbEnum'
         is_active:
           type: boolean
       required:
@@ -5688,7 +5839,7 @@ components:
         clinic:
           type: integer
         role:
-          $ref: '#/components/schemas/RoleEnum'
+          $ref: '#/components/schemas/Role1bbEnum'
         invited_by:
           type: integer
           readOnly: true
@@ -5743,7 +5894,7 @@ components:
         clinic:
           type: integer
         role:
-          $ref: '#/components/schemas/RoleEnum'
+          $ref: '#/components/schemas/Role1bbEnum'
       required:
       - clinic
       - email
@@ -6308,7 +6459,7 @@ components:
       type: object
       properties:
         role:
-          $ref: '#/components/schemas/RoleEnum'
+          $ref: '#/components/schemas/Role1bbEnum'
         is_active:
           type: boolean
     PatchedClinicRequest:
@@ -6405,6 +6556,8 @@ components:
           type: string
           format: binary
           nullable: true
+        portrait:
+          type: string
         allergies:
           type: string
         notes:
@@ -6661,6 +6814,8 @@ components:
           type: string
           format: uri
           nullable: true
+        portrait:
+          type: string
         allergies:
           type: string
         notes:
@@ -6722,6 +6877,8 @@ components:
           type: string
           format: binary
           nullable: true
+        portrait:
+          type: string
         allergies:
           type: string
         notes:
@@ -6979,7 +7136,7 @@ components:
           format: date-time
       required:
       - starts_at
-    RoleEnum:
+    Role1bbEnum:
       enum:
       - clinic_staff
       - clinic_transport
@@ -7107,6 +7264,28 @@ components:
       required:
       - product
       - quantity
+    TeamAccessResult:
+      type: object
+      properties:
+        active:
+          type: boolean
+      required:
+      - active
+    TeamRoleRequestRequest:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/TeamRoleRequestRoleEnum'
+      required:
+      - role
+    TeamRoleRequestRoleEnum:
+      enum:
+      - clinic_staff
+      - clinic_transport
+      type: string
+      description: |-
+        * `clinic_staff` - clinic_staff
+        * `clinic_transport` - clinic_transport
     Transport:
       type: object
       properties:

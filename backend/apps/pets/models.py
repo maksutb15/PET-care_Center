@@ -33,6 +33,7 @@ class Pet(models.Model):
     )
 
     name = models.CharField(max_length=100)
+    portrait = models.TextField(blank=True, default='')
 
     species = models.CharField(
         max_length=50,

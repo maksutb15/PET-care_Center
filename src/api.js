@@ -13,9 +13,9 @@ export function setSession(value) {
 }
 export async function request(
   path,
-  { method = 'GET', body, token = session()?.token, signal } = {},
+  { method = 'GET', body, token = session()?.token, signal, extraHeaders = {} } = {},
 ) {
-  const headers = { Accept: 'application/json' }
+  const headers = { ...extraHeaders, Accept: 'application/json' }
   if (token) headers.Authorization = 'Token ' + token
   if (body) headers['Content-Type'] = 'application/json'
   const response = await fetch(base + '/' + path, {
@@ -37,7 +37,7 @@ export async function request(
     }
     const message =
       known[data?.code] ||
-      fields.join(' ') ||
+      fields.join('\n') ||
       data?.detail ||
       'The clinic server is unavailable. Please try again.'
     throw Object.assign(new Error(message), {
@@ -75,15 +75,7 @@ export function account(raw) {
     )?.clinic,
   }
 }
-export async function authenticate(email, password, name) {
-  if (name) {
-    const [first_name, ...rest] = name.trim().split(/\s+/)
-    await request('auth/register/', {
-      method: 'POST',
-      token: null,
-      body: { email, password, first_name, last_name: rest.join(' ') },
-    })
-  }
+export async function authenticate(email, password) {
   const result = await request('auth/login/', {
     method: 'POST',
     token: null,
@@ -160,13 +152,7 @@ export async function loadWorkspace({ token }) {
         ...p,
         species: titleCase(p.species),
         size: titleCase(p.size),
-        age:
-          age === null
-            ? ''
-            : age === 0
-              ? 'Under 1 year'
-              : age + ' year' + (age === 1 ? '' : 's'),
-        weight: p.weight_kg ? Number(p.weight_kg) + ' kg' : '',
+        age,
       }
     })
   const byVisit = new Map(trips.map((t) => [t.appointment, t]))
@@ -209,9 +195,7 @@ export async function loadWorkspace({ token }) {
               driverId: t.assigned_driver,
               driver: driver
                 ? [driver.first_name, driver.last_name].join(' ')
-                : t.assigned_driver
-                  ? 'Driver #' + t.assigned_driver
-                  : '',
+                : '',
               capacity: t.vehicle_capacity,
               returnTime: t.estimated_return,
               reason: t.rejection_reason,
@@ -254,6 +238,7 @@ export async function saveBooking(data, clinic, service) {
   }
   if (data.withTransport)
     body.transport = {
+      ...Object.fromEntries(['pickup_latitude','pickup_longitude','return_latitude','return_longitude'].filter(k=>data.trip[k]?.trim()).map(k=>[k,data.trip[k].trim()])),
       pickup_address: data.trip.pickup.trim(),
       return_address: data.trip.destination.trim(),
       contact_phone: data.trip.phone.trim(),

@@ -1,14 +1,18 @@
 from rest_framework import serializers
 from apps.clinics.access import has_clinic_role, CLINIC_MANAGERS
 from .models import Pet
+from .portrait import thumbnail
 
 class PetSerializer(serializers.ModelSerializer):
+    def validate_portrait(self, value):
+        return thumbnail(value)
+
     class Meta:
         model = Pet
         fields = [
             "id", "owner", "clinic", "name", "species", "breed", "gender",
             "size", "date_of_birth", "weight_kg", "color", "microchip_number",
-            "photo", "allergies", "notes", "created_at", "updated_at",
+            "photo", "portrait", "allergies", "notes", "created_at", "updated_at",
         ]
         read_only_fields = ["id", "owner", "created_at", "updated_at"]
 

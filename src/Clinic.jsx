@@ -1,6 +1,8 @@
 import Payment from './Payment'
+import TripLocation from './TripLocation'
 import React, { useState } from 'react'
-import { clock, formatDay, stages } from './data'
+import { usePreferences } from './Preferences'
+import { stages } from './data'
 import { request } from './api'
 import {
   Badge,
@@ -18,6 +20,7 @@ import {
 } from './ui'
 
 export function Clinic() {
+  const { tr, formatDay, clock } = usePreferences()
   const { visits, go, petFor, accountFor, today: clinicDay, clinic } = useApp()
   const scheduleDay =
     visits.find((v) => v.date >= clinicDay && v.status !== 'Cancelled')?.date ||
@@ -32,9 +35,9 @@ export function Clinic() {
     [
       today.length,
       scheduleDay === clinicDay ? 'Appointments today' : 'Next clinic day',
-      today.filter((v) => v.status === 'Completed').length + ' completed',
+      tr('Completed: {count}', { count: today.filter((v) => v.status === 'Completed').length }),
     ],
-    [trips.length, 'Transport requests', pending.length + ' awaiting review'],
+    [trips.length, 'Transport requests', tr('Awaiting review: {count}', { count: pending.length })],
     [
       trips.filter((v) => v.transport.status === 'Confirmed').length,
       'Scheduled pickups',
@@ -60,14 +63,14 @@ export function Clinic() {
           clinic.name
         }
       >
-        A good day starts with a clear plan
+        {tr('A good day starts with a clear plan')}
       </Title>
       <div className="metrics">
         {metrics.map(([n, label, note]) => (
           <Card key={label}>
             <h1>{n}</h1>
-            <strong>{label}</strong>
-            <small>{note}</small>
+            <strong>{tr(label)}</strong>
+            <small>{tr(note)}</small>
           </Card>
         ))}
       </div>
@@ -75,11 +78,11 @@ export function Clinic() {
         <div className="between">
           <h2>
             {scheduleDay === clinicDay
-              ? 'Today’s appointments'
-              : 'Upcoming appointments'}
+              ? tr('Today’s appointments')
+              : tr('Upcoming appointments')}
           </h2>
           <Badge>
-            {scheduleDay === clinicDay ? 'Today · ' : ''}
+            {scheduleDay === clinicDay ? tr('Today') + ' · ' : ''}
             {formatDay(scheduleDay, { day: 'numeric', month: 'long' })}
           </Badge>
         </div>
@@ -89,7 +92,7 @@ export function Clinic() {
               <tr>
                 {['Time', 'Pet / owner', 'Service', 'Transport', 'Action'].map(
                   (h) => (
-                    <th key={h}>{h}</th>
+                    <th key={h}>{tr(h)}</th>
                   ),
                 )}
               </tr>
@@ -105,19 +108,19 @@ export function Clinic() {
                       {petFor(v)?.name || v.petName} · {accountFor(v)}
                     </strong>
                   </td>
-                  <td>{v.service}</td>
+                  <td>{tr(v.service)}</td>
                   <td>
                     <Badge warn={v.transport?.status === 'Requested'}>
                       {v.transport?.status === 'Requested'
-                        ? 'Needs review'
-                        : tripLabel(v.transport)}
+                        ? tr('Needs review')
+                        : tr(tripLabel(v.transport))}
                     </Badge>
                   </td>
                   <td>
                     <Button onClick={() => go('/admin/review/' + v.id)}>
                       {v.transport?.status === 'Requested'
-                        ? 'Review'
-                        : 'Details'}
+                        ? tr('Review')
+                        : tr('Details')}
                     </Button>
                   </td>
                 </tr>
@@ -128,31 +131,28 @@ export function Clinic() {
       </Card>
       <div className="halves">
         <Card>
-          <h2>Needs your attention</h2>
+          <h2>{tr('Needs your attention')}</h2>
           {first ? (
             <>
-              <Badge warn>{first.id} · Pending review</Badge>
+              <Badge warn>{first.id} · {tr('Pending review')}</Badge>
               <p>
-                {petFor(first)?.name} needs pickup and return for a{' '}
-                {clock(first.time)}{' '}
-                {first.service === 'Wellness exam'
-                  ? 'wellness visit'
-                  : first.service.toLowerCase()}
-                . Check capacity and confirm the handoff.
+                {tr('{name} needs transport for {service} at {time}. Check capacity and confirm the trip.', {
+                  name: petFor(first)?.name, service: tr(first.service), time: clock(first.time),
+                })}
               </p>
               <Button
                 tone="primary"
                 onClick={() => go('/admin/review/' + first.id)}
               >
-                Review transport request
+                {tr('Review transport request')}
               </Button>
             </>
           ) : (
-            <p>All transport requests have been reviewed.</p>
+            <p>{tr('All transport requests have been reviewed.')}</p>
           )}
         </Card>
         <Card className="mint">
-          <h2>Before the first pickup</h2>
+          <h2>{tr('Before the first pickup')}</h2>
           {[
             'Check vehicle capacity and pet size',
             'Confirm carrier and handling instructions',
@@ -160,7 +160,7 @@ export function Clinic() {
           ].map((s) => (
             <p key={s} className="row green">
               <Icon id="06d4a" />
-              {s}
+              {tr(s)}
             </p>
           ))}
         </Card>
@@ -169,6 +169,7 @@ export function Clinic() {
   )
 }
 export function Review({ visit: v }) {
+  const { tr, formatDay, clock, weightLabel } = usePreferences()
   const { go, petFor, accountFor, mutate, drivers, user } = useApp()
   const t = v?.transport,
     pet = petFor(v)
@@ -220,26 +221,26 @@ export function Review({ visit: v }) {
   if (!v)
     return (
       <>
-        <Title>Appointment unavailable</Title>
-        <Button onClick={() => go('/admin')}>Back to clinic</Button>
+        <Title>{tr('Appointment unavailable')}</Title>
+        <Button onClick={() => go('/admin')}>{tr('Back to clinic')}</Button>
       </>
     )
   const requested = t?.status === 'Requested' && v.status !== 'Cancelled',
     step = t ? stages.indexOf(t.status) : -1
   const appointment = (
     <Card>
-      <h2>Appointment details</h2>
-      <Detail label="Pet / owner">
+      <h2>{tr('Appointment details')}</h2>
+      <Detail label={tr('Pet / owner')}>
         {pet?.name} · {accountFor(v)}
       </Detail>
-      <Detail label="Visit">
-        {v.service} · {clock(v.time)}
+      <Detail label={tr('Visit')}>
+        {tr(v.service)} · {clock(v.time)}
       </Detail>
-      <Detail label="Status">{v.status}</Detail>
+      <Detail label={tr('Status')}>{tr(v.status)}</Detail>
       <Payment visit={v} />
       {v.status === 'Confirmed' && (
         <Button tone="primary" onClick={completeVisit}>
-          Complete appointment
+          {tr('Complete appointment')}
         </Button>
       )}
     </Card>
@@ -248,46 +249,43 @@ export function Review({ visit: v }) {
     <>
       <Title
         sub={
-          v.id +
-          ' · Linked to ' +
-          (pet?.name || v.petName) +
-          '’s appointment on ' +
-          formatDay(v.date, { day: 'numeric', month: 'long' }) +
-          '.'
+          [tr('Visit reference {id}', { id: v.id }), pet?.name || v.petName,
+            formatDay(v.date, { day: 'numeric', month: 'long' })].join(' · ')
         }
       >
-        {t ? 'Review pickup & return' : 'Review appointment'}
+        {t ? tr('Review pickup & return') : tr('Review appointment')}
       </Title>
       {appointment}
       {t && (
         <>
           <Card className={requested ? 'warm notice' : 'mint notice'}>
-            <h2>{requested ? 'Pending transport review' : t.status}</h2>
+            <h2>{requested ? tr('Pending transport review') : tr(t.status)}</h2>
             <small>
               {requested
                 ? (v.status === 'Confirmed'
-                    ? 'The appointment is already confirmed. '
+                    ? tr('The appointment is already confirmed.') + ' '
                     : '') +
-                  'Approve transport only after checking capacity and both journeys.'
+                  tr('Approve transport only after checking capacity and both journeys.')
                 : t.reason ||
-                  'The latest transport status is visible to the owner.'}
+                  tr('The latest transport status is visible to the owner.')}
             </small>
           </Card>
           <div className="columns">
             <Card>
-              <h2>Request details</h2>
-              <Detail label="Pet">
-                {[pet?.name, pet?.species, pet?.size, pet?.weight]
+              <h2>{tr('Request details')}</h2>
+              <Detail label={tr('Pet')}>
+                {[pet?.name, tr(pet?.species), tr(pet?.size), weightLabel(pet?.weight_kg)]
                   .filter(Boolean)
                   .join(' · ')}
               </Detail>
-              <Detail label="Pickup address">{t.pickup}</Detail>
-              <Detail label="Return address">{t.destination}</Detail>
-              <Detail label="Contact">{t.phone}</Detail>
+              <Detail label={tr('Pickup address')}>{t.pickup}</Detail>
+              <Detail label={tr('Return address')}>{t.destination}</Detail>
+              <Detail label={tr('Contact')}>{t.phone}</Detail>
+              {['Confirmed','Picked Up','At Clinic'].includes(t.status) && <TripLocation id={t.id} />}
               <hr />
-              <strong>Handling instructions</strong>
+              <strong>{tr('Handling instructions')}</strong>
               <small>
-                {t.notes || pet?.notes || 'No special instructions.'}
+                {t.notes || pet?.notes || tr('No special instructions.')}
               </small>
               {t.status !== 'Rejected' && t.status !== 'Cancelled' && (
                 <div className="fields">
@@ -298,14 +296,14 @@ export function Review({ visit: v }) {
                     ['Estimated return', 'returnTime'],
                   ].map(([label, key]) =>
                     key === 'driver' && requested ? (
-                      <Field label={label} key={key}>
+                      <Field label={tr(label)} key={key}>
                         <select
                           value={fields.driver}
                           onChange={(e) =>
                             setFields({ ...fields, driver: e.target.value })
                           }
                         >
-                          <option value="">Choose an active driver</option>
+                          <option value="">{tr('Choose an active driver')}</option>
                           {drivers.map((d) => (
                             <option key={d.id} value={d.id}>
                               {d.first_name} {d.last_name}
@@ -315,7 +313,7 @@ export function Review({ visit: v }) {
                       </Field>
                     ) : (
                       <Field
-                        label={label}
+                        label={tr(label)}
                         key={key}
                         value={key === 'driver' ? t.driver : fields[key]}
                         readOnly={!requested}
@@ -328,13 +326,12 @@ export function Review({ visit: v }) {
                 </div>
               )}
               <small>
-                Pickup and return are assigned manually. Times are estimates;
-                update the owner if the plan changes.
+                {tr('Pickup and return are assigned manually. Times are estimates; update the owner if the plan changes.')}
               </small>
               {requested ? (
                 <div className="row actions">
                   <Button tone="primary" onClick={() => update('Confirmed')}>
-                    Approve transport
+                    {tr('Approve transport')}
                   </Button>
                   <Button
                     onClick={() => {
@@ -342,7 +339,7 @@ export function Review({ visit: v }) {
                       setReject(true)
                     }}
                   >
-                    Reject request
+                    {tr('Reject request')}
                   </Button>
                 </div>
               ) : user.apiRole === 'admin' &&
@@ -350,34 +347,34 @@ export function Review({ visit: v }) {
                 step > 0 &&
                 step < stages.length - 1 ? (
                 <Button tone="primary" onClick={() => update(stages[step + 1])}>
-                  Mark as {stages[step + 1]}
+                  {tr('Mark as {status}', { status: tr(stages[step + 1]) })}
                 </Button>
               ) : null}
             </Card>
             <Card className="mint summary">
-              <h2>Two trips. One visit.</h2>
+              <h2>{tr('Two trips. One visit.')}</h2>
               {[
                 [fields.window, 'Home → clinic', t.pickup],
                 [
                   v.time,
                   v.service,
-                  'Pet Care Center · ' + v.minutes + ' minutes',
+                  'Pet Care Center · ' + tr('{count} min', { count: v.minutes }),
                 ],
                 [fields.returnTime, 'Clinic → home', t.destination],
               ].map(([time, title, sub]) => (
                 <React.Fragment key={title}>
                   <div className="tight">
                     <h2 className="green">
-                      {time?.split(/\s+[–-]\s+/)[0] || 'To be agreed'}
+                      {time?.split(/\s+[–-]\s+/)[0] || tr('To be agreed')}
                     </h2>
-                    <strong>{title}</strong>
+                    <strong>{tr(title)}</strong>
                     <small>{sub}</small>
                   </div>
                   <hr />
                 </React.Fragment>
               ))}
               <small>
-                Status updates are recorded by staff. No live tracking is used.
+                {tr('Status updates are recorded by staff. No live tracking is used.')}
               </small>
             </Card>
           </div>
@@ -386,14 +383,13 @@ export function Review({ visit: v }) {
       {!reject && <ErrorText message={err} />}
       {reject && (
         <Modal
-          title="Reject transport request"
+          title={tr('Reject transport request')}
           onClose={() => setReject(false)}
         >
           <p>
-            The owner will see the reason. The appointment keeps its current
-            status.
+            {tr('The owner will see the reason. The appointment keeps its current status.')}
           </p>
-          <Field label="Reason">
+          <Field label={tr('Reason')}>
             <textarea
               required
               value={reason}
@@ -402,9 +398,9 @@ export function Review({ visit: v }) {
           </Field>
           <ErrorText message={err} />
           <div className="row">
-            <Button onClick={() => setReject(false)}>Back</Button>
+            <Button onClick={() => setReject(false)}>{tr('Back')}</Button>
             <Button tone="primary" onClick={() => update('Rejected')}>
-              Confirm rejection
+              {tr('Confirm rejection')}
             </Button>
           </div>
         </Modal>
@@ -413,6 +409,7 @@ export function Review({ visit: v }) {
   )
 }
 export function StaffPets() {
+  const { tr } = usePreferences()
   const { pets, accountFor } = useApp()
   const [search, setSearch] = useState('')
   const filtered = pets.filter(
@@ -424,11 +421,11 @@ export function StaffPets() {
   )
   return (
     <>
-      <Title sub="Pet profiles and handling notes for clinic staff.">
-        Pet records
+      <Title sub={tr('Pet profiles and handling notes for clinic staff.')}>
+        {tr('Pet records')}
       </Title>
       <Field
-        label="Find a pet or owner"
+        label={tr('Find a pet or owner')}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
@@ -437,15 +434,15 @@ export function StaffPets() {
           <Card key={p.id}>
             <Icon id="b33e7" />
             <h2>{p.name}</h2>
-            <Detail label="Owner">{accountFor(p)}</Detail>
-            <Detail label="Species">{p.species}</Detail>
-            <Detail label="Size">{p.size}</Detail>
-            <strong>Handling notes</strong>
-            <p>{p.notes || 'No handling notes added.'}</p>
+            <Detail label={tr('Owner')}>{accountFor(p)}</Detail>
+            <Detail label={tr('Species')}>{tr(p.species)}</Detail>
+            <Detail label={tr('Size')}>{tr(p.size)}</Detail>
+            <strong>{tr('Handling notes')}</strong>
+            <p>{p.notes || tr('No handling notes added.')}</p>
           </Card>
         ))}
       </div>
-      {!filtered.length && <p>No pets found.</p>}
+      {!filtered.length && <p>{tr('No pets found.')}</p>}
     </>
   )
 }

@@ -1,6 +1,8 @@
 import Payment, { money } from './Payment'
+import TripLocation from './TripLocation'
 import React, { useEffect, useState } from 'react'
-import { clock, emptyTrip, formatDay, shiftDay, stages } from './data'
+import { usePreferences } from './Preferences'
+import { emptyTrip, shiftDay, stages } from './data'
 import { fetchSlots, request, saveBooking } from './api'
 import { useVisitUpdates } from './useVisitUpdates'
 import {
@@ -53,24 +55,25 @@ function weekOf(date) {
   return shiftDay(date, -((day + 6) % 7))
 }
 function Summary({ data, pet, service, transport }) {
+  const { tr, formatDay, clock, weightLabel } = usePreferences()
   return (
     <Card className="summary">
-      <h2>Review your visit</h2>
+      <h2>{tr('Review your visit')}</h2>
       <div className="row start">
         <Icon id="5c29a" />
         <div className="tight">
           <h2>{pet.name}</h2>
-          <small>{[pet.breed, pet.weight].filter(Boolean).join(' · ')}</small>
+          <small>{[pet.breed, weightLabel(pet.weight_kg)].filter(Boolean).join(' · ')}</small>
         </div>
       </div>
       <hr />
-      <Detail label="Service">{service.name}</Detail>
-      <Detail label="Date">{formatDay(data.date)}</Detail>
-      <Detail label="Time">
-        {data.time ? clock(data.time) : 'Choose a time'}
+      <Detail label={tr('Service')}>{tr(service.name)}</Detail>
+      <Detail label={tr('Date')}>{formatDay(data.date)}</Detail>
+      <Detail label={tr('Time')}>
+        {data.time ? clock(data.time) : tr('Choose a time')}
       </Detail>
-      <Detail label="Duration">{service.minutes} minutes</Detail>
-      <Detail label="Service price">{money(service.price)}</Detail>
+      <Detail label={tr('Duration')}>{tr('{count} min', { count: service.minutes })}</Detail>
+      <Detail label={tr('Service price')}>{money(service.price)}</Detail>
       <hr />
       <strong>Pet Care Center</strong>
       <small>
@@ -80,8 +83,8 @@ function Summary({ data, pet, service, transport }) {
         <>
           <Badge warn={data.withTransport}>
             {data.withTransport
-              ? 'Pickup + return requested'
-              : 'Owner will arrange travel'}
+              ? tr('Pickup + return requested')
+              : tr('Owner will arrange travel')}
           </Badge>
           <small>Payment is collected at the clinic.</small>
         </>
@@ -90,6 +93,7 @@ function Summary({ data, pet, service, transport }) {
   )
 }
 export function Booking({ transport }) {
+  const { tr, formatDay, clock } = usePreferences()
   const { draft, setDraft, pets, catalogue, clinic, today, go, mutate } =
     useApp()
   const data = draft?.initialized
@@ -181,26 +185,26 @@ export function Booking({ transport }) {
   if (transport && (!data.startsAt || data.editId))
     return (
       <>
-        <Title>Choose a visit time</Title>
-        <Button onClick={() => go('/book')}>Back to visit details</Button>
+        <Title>{tr('Choose a visit time')}</Title>
+        <Button onClick={() => go('/book')}>{tr('Back to visit details')}</Button>
       </>
     )
   if (!service)
     return (
       <>
-        <Title>Booking unavailable</Title>
-        <p>The clinic has no active services.</p>
+        <Title>{tr('Booking unavailable')}</Title>
+        <p>{tr('The clinic has no active services.')}</p>
       </>
     )
   if (!pet)
     return (
       <>
-        <Title sub="Add a pet before choosing a visit.">
-          Let’s plan a visit
+        <Title sub={tr('Add a pet before choosing a visit.')}>
+          {tr('Let’s plan a visit')}
         </Title>
         <Card>
           <Button tone="primary" onClick={() => setAdding(true)}>
-            Add pet
+            {tr('Add pet')}
           </Button>
         </Card>
         {adding && (
@@ -219,11 +223,11 @@ export function Booking({ transport }) {
       <Title
         sub={
           transport
-            ? 'Attach a transport request to ' + pet.name + '’s appointment.'
-            : 'Choose a service and an available appointment slot.'
+            ? tr('Attach a transport request to the appointment for {name}.', { name: pet.name })
+            : tr('Choose a service and an available appointment slot.')
         }
       >
-        {transport ? 'A smoother journey' : 'Let’s plan a visit'}
+        {transport ? tr('A smoother journey') : tr('Let’s plan a visit')}
       </Title>
       <Steps active={transport ? 1 : 0} />
       <div className="columns">
@@ -232,19 +236,19 @@ export function Booking({ transport }) {
             <div className="between">
               <h2 className="row">
                 <Icon id="e37c8" />
-                Request pickup &amp; return
+                {tr('Request pickup & return')}
               </h2>
               <input
                 className="toggle"
                 type="checkbox"
-                aria-label="Request transport"
+                aria-label={tr('Request transport')}
                 checked={data.withTransport}
                 onChange={(e) => update({ withTransport: e.target.checked })}
               />
             </div>
             {data.withTransport ? (
               <>
-                <Badge warn>Clinic confirmation required</Badge>
+                <Badge warn>{tr('Clinic confirmation required')}</Badge>
                 <div className="fields">
                   {[
                     ['Pickup address', 'pickup'],
@@ -252,6 +256,10 @@ export function Booking({ transport }) {
                     ['Preferred pickup', 'window'],
                     ['Return address', 'destination'],
                     ['Handling notes', 'notes'],
+                    ['Pickup latitude (optional)', 'pickup_latitude'],
+                    ['Pickup longitude (optional)', 'pickup_longitude'],
+                    ['Return latitude (optional)', 'return_latitude'],
+                    ['Return longitude (optional)', 'return_longitude'],
                   ].map(([label, key]) => (
                     <label
                       key={key}
@@ -260,7 +268,7 @@ export function Booking({ transport }) {
                         (['phone', 'window'].includes(key) ? '' : 'wide')
                       }
                     >
-                      <span>{label}</span>
+                      <span>{tr(label)}</span>
                       <input
                         type={key === 'phone' ? 'tel' : 'text'}
                         value={data.trip[key] || ''}
@@ -279,30 +287,28 @@ export function Booking({ transport }) {
                   ))}
                 </div>
                 <div className="help">
-                  <strong>A request is not a confirmed trip.</strong>
+                  <strong>{tr('A request is not a confirmed trip.')}</strong>
                   <small>
-                    Our team checks vehicle capacity and assigns the driver
-                    manually. We’ll show the confirmed pickup window and return
-                    plan here.
+                    {tr('Our team checks vehicle capacity and assigns the driver manually. We’ll show the confirmed pickup window and return plan here.')}
                   </small>
                 </div>
               </>
             ) : (
-              <p>You’ll arrange your pet’s travel to and from the clinic.</p>
+              <p>{tr('You’ll arrange your pet’s travel to and from the clinic.')}</p>
             )}
             <ErrorText message={error} />
             <div className="between">
-              <Button onClick={() => go('/book')}>Back</Button>
+              <Button onClick={() => go('/book')}>{tr('Back')}</Button>
               <Button type="submit" tone="primary" disabled={busy}>
-                Confirm booking
+                {tr('Confirm booking')}
               </Button>
             </div>
           </form>
         ) : (
           <Card>
-            <h2>1. Visit details</h2>
+            <h2>{tr('1. Visit details')}</h2>
             <div className="fields">
-              <Field label="Pet">
+              <Field label={tr('Pet')}>
                 <select
                   disabled={!!data.editId}
                   value={pet.id}
@@ -315,7 +321,7 @@ export function Booking({ transport }) {
                   ))}
                 </select>
               </Field>
-              <Field label="Service">
+              <Field label={tr('Service')}>
                 <select
                   disabled={!!data.editId}
                   value={data.service}
@@ -326,7 +332,7 @@ export function Booking({ transport }) {
                 >
                   {catalogue.map((s) => (
                     <option key={s.name} value={s.name}>
-                      {s.name} · {s.minutes} min
+                      {tr(s.name)} · {tr('{count} min', { count: s.minutes })}
                     </option>
                   ))}
                 </select>
@@ -345,7 +351,7 @@ export function Booking({ transport }) {
                       pickDay(d < today ? today : d)
                     }}
                   >
-                    Previous
+                    {tr('Previous')}
                   </button>
                 )}
                 <button
@@ -356,7 +362,7 @@ export function Booking({ transport }) {
                     pickDay(d)
                   }}
                 >
-                  Next available week
+                  {tr('Next available week')}
                 </button>
               </div>
             </div>
@@ -377,7 +383,7 @@ export function Booking({ transport }) {
               )}
             </div>
             <strong>
-              Available times ·{' '}
+              {tr('Available times')} ·{' '}
               {formatDay(data.date, {
                 weekday: 'long',
                 day: 'numeric',
@@ -396,24 +402,23 @@ export function Booking({ transport }) {
                   }
                 >
                   {s.time}
-                  {s.available ? '' : ' · Full'}
+                  {s.available ? '' : ' · ' + tr('Full')}
                 </Button>
               ))}
             </div>
             {slots === null ? (
-              <small>Loading clinic availability…</small>
+              <small>{tr('Loading clinic availability…')}</small>
             ) : (
               !slots.some((s) => s.available) && (
-                <small>No open slots on this date. Choose another day.</small>
+                <small>{tr('No open slots on this date. Choose another day.')}</small>
               )
             )}
             <small>
-              Unavailable slots cannot be selected. If a slot is taken before
-              confirmation, we’ll ask you to choose another.
+              {tr('Unavailable slots cannot be selected. If a slot is taken before confirmation, we’ll ask you to choose another.')}
             </small>
             <ErrorText message={error} />
             <div className="between">
-              <Button onClick={() => go('/services')}>Back to services</Button>
+              <Button onClick={() => go('/services')}>{tr('Back to services')}</Button>
               <Button
                 disabled={
                   busy ||
@@ -442,7 +447,7 @@ export function Booking({ transport }) {
                   }
                 }}
               >
-                {data.editId ? 'Save new time' : 'Continue'}
+                {data.editId ? tr('Save new time') : tr('Continue')}
               </Button>
             </div>
           </Card>
@@ -458,6 +463,7 @@ export function Booking({ transport }) {
   )
 }
 export function Status({ visit: v }) {
+  const { tr, formatDay, clock } = usePreferences()
   const { petFor, go, book, mutate, refresh } = useApp(),
     [cancel, setCancel] = useState(false),
     [err, setErr] = useState('')
@@ -465,9 +471,9 @@ export function Status({ visit: v }) {
   if (!v)
     return (
       <>
-        <Title>Appointment unavailable</Title>
+        <Title>{tr('Appointment unavailable')}</Title>
         <Button onClick={() => go('/appointments')}>
-          Back to appointments
+          {tr('Back to appointments')}
         </Button>
       </>
     )
@@ -494,31 +500,23 @@ export function Status({ visit: v }) {
       <Title
         sub={
           active
-            ? 'Your appointment is ' +
-              v.status.toLowerCase() +
-              '. ' +
-              (t
-                ? 'Transport is ' + tripLabel(t).toLowerCase() + '.'
-                : 'You are arranging travel.')
-            : 'Visit reference ' + v.id
+            ? tr('Appointment') + ' · ' + tr(v.status) + '. ' +
+              (t ? tr('Transport') + ' · ' + tr(tripLabel(t)) : tr('You are arranging travel.'))
+            : tr('Visit reference {id}', { id: v.id })
         }
       >
         {confirmed
-          ? 'Your visit is booked'
+          ? tr('Your visit is booked')
           : requested
-            ? 'Your visit is requested'
-            : 'Your visit is ' + v.status.toLowerCase()}
+            ? tr('Your visit is requested')
+            : tr('Appointment') + ' · ' + tr(v.status)}
       </Title>
       <Steps active={2} />
       <Card className="mint row start gap24">
         <Icon id="7e734" />
         <div className="tight">
           <h2>
-            {pet?.name}’s{' '}
-            {v.service === 'Wellness exam'
-              ? 'wellness visit'
-              : v.service.toLowerCase()}{' '}
-            is {v.status.toLowerCase()}
+            {pet?.name} · {tr(v.service)} · {tr(v.status)}
           </h2>
           <p>
             {formatDay(v.date, {
@@ -527,43 +525,43 @@ export function Status({ visit: v }) {
               month: 'long',
               year: 'numeric',
             })}{' '}
-            at {clock(v.time)}  •  Reference {v.id}
+            · {clock(v.time)} · {tr('Visit reference {id}', { id: v.id })}
           </p>
         </div>
       </Card>
       <div className="halves">
         <Card>
-          <h2>Appointment</h2>
-          <Detail label="Pet">{pet?.name}</Detail>
-          <Detail label="Service">{v.service}</Detail>
-          <Detail label="Clinic">Pet Care Center</Detail>
-          <Detail label="Date & time">
+          <h2>{tr('Appointment')}</h2>
+          <Detail label={tr('Pet')}>{pet?.name}</Detail>
+          <Detail label={tr('Service')}>{tr(v.service)}</Detail>
+          <Detail label={tr('Clinic')}>Pet Care Center</Detail>
+          <Detail label={tr('Date & time')}>
             {formatDay(v.date, { day: 'numeric', month: 'short' })} ·{' '}
             {clock(v.time)}
           </Detail>
-          <Badge>{v.status}</Badge>
+          <Badge>{tr(v.status)}</Badge>
           <Payment visit={v} />
         </Card>
         <Card>
-          <h2>Pickup &amp; return</h2>
-          <Badge warn={t?.status === 'Requested'}>{tripLabel(t)}</Badge>
+          <h2>{tr('Pickup & return')}</h2>
+          <Badge warn={t?.status === 'Requested'}>{tr(tripLabel(t))}</Badge>
           {t && (
             <>
               {t.status === 'Requested' && (
                 <small>
-                  The clinic will check capacity and confirm both journeys.
-                  Please wait for approval before preparing for pickup.
+                  {tr('The clinic will check capacity and confirm both journeys. Please wait for approval before preparing for pickup.')}
                 </small>
               )}
               {t.reason && <p>{t.reason}</p>}
-              <Detail label="Address">{t.pickup}</Detail>
-              <Detail label={t.driver ? 'Pickup window' : 'Preferred pickup'}>
-                {t.window || 'To be agreed'}
+              <Detail label={tr('Address')}>{t.pickup}</Detail>
+              {['Confirmed','Picked Up','At Clinic'].includes(t.status) && <TripLocation id={t.id} />}
+              <Detail label={t.driverId ? tr('Pickup window') : tr('Preferred pickup')}>
+                {t.window || tr('To be agreed')}
               </Detail>
-              {t.driver && (
+              {t.driverId && (
                 <>
-                  <Detail label="Assigned driver">{t.driver}</Detail>
-                  <Detail label="Estimated return">{t.returnTime}</Detail>
+                  <Detail label={tr('Assigned driver')}>{t.driver || tr('Driver #{id}', { id: t.driverId })}</Detail>
+                  <Detail label={tr('Estimated return')}>{t.returnTime}</Detail>
                 </>
               )}
             </>
@@ -572,7 +570,7 @@ export function Status({ visit: v }) {
       </div>
       {journeyActive && (
         <Card>
-          <h2>The journey, step by step</h2>
+          <h2>{tr('The journey, step by step')}</h2>
           <div className="journey">
             {[
               'Request received',
@@ -590,15 +588,15 @@ export function Status({ visit: v }) {
                   }
                 >
                   <strong>0{i + 1}</strong>
-                  <strong>{s}</strong>
+                  <strong>{tr(s)}</strong>
                   <small>
                     {i > stage
-                      ? 'Not started'
+                      ? tr('Not started')
                       : i === stage && stage === 0
-                        ? 'Pending review'
+                        ? tr('Pending review')
                         : i === stage
-                          ? 'Current stage'
-                          : 'Completed'}
+                          ? tr('Current stage')
+                          : tr('Completed')}
                   </small>
                 </div>
               )
@@ -608,7 +606,7 @@ export function Status({ visit: v }) {
       )}
       <div className="row actions">
         <Button tone="primary" onClick={() => go('/dashboard')}>
-          Back to overview
+          {tr('Back to overview')}
         </Button>
         {editable && (
           <>
@@ -625,23 +623,22 @@ export function Status({ visit: v }) {
                 })
               }
             >
-              Reschedule visit
+              {tr('Reschedule visit')}
             </Button>
-            <Button onClick={() => setCancel(true)}>Cancel visit</Button>
+            <Button onClick={() => setCancel(true)}>{tr('Cancel visit')}</Button>
           </>
         )}
       </div>
       {cancel && (
-        <Modal title="Cancel this visit?" onClose={() => setCancel(false)}>
+        <Modal title={tr('Cancel this visit?')} onClose={() => setCancel(false)}>
           <p>
-            The clinic slot will become available and any linked transport will
-            be cancelled.
+            {tr('The clinic slot will become available and any linked transport will be cancelled.')}
           </p>
           <ErrorText message={err} />
           <div className="row">
-            <Button onClick={() => setCancel(false)}>Keep visit</Button>
+            <Button onClick={() => setCancel(false)}>{tr('Keep visit')}</Button>
             <Button tone="primary" onClick={cancelVisit}>
-              Confirm cancellation
+              {tr('Confirm cancellation')}
             </Button>
           </div>
         </Modal>
