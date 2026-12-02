@@ -856,3 +856,19 @@
     padding: 12px;
   }
 }
+
+
+.workspace-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.workspace-choice .btn {
+  min-width: 0;
+}
+.workspace-choice .btn[aria-pressed="true"] {
+  background: var(--color-green);
+  color: white;
+  border-color: var(--color-green);
+}

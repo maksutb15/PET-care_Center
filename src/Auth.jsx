@@ -11,7 +11,7 @@ import {
   useApp,
 } from './ui'
 
-export default function Auth({ register = false }) {
+export default function Auth({ register = false, clinic = false }) {
   const { login, go } = useApp()
   const [error, setError] = useState(''),
     [help, setHelp] = useState(false),
@@ -58,12 +58,16 @@ export default function Auth({ register = false }) {
       </section>
       <section className="auth-panel">
         <form className="auth-form" onSubmit={submit}>
+          <div className="workspace-choice" role="group" aria-label="Account type">
+            <Button aria-pressed={!clinic} onClick={() => go('/login')}>{'Pet owner'}</Button>
+            <Button aria-pressed={clinic} onClick={() => go('/clinic/login')}>{'Clinic'}</Button>
+          </div>
           <Badge>WELCOME TO PET CARE</Badge>
-          <h1>{register ? 'Create an account' : 'Welcome back'}</h1>
+          <h1>{register ? 'Create an account' : clinic ? 'Clinic sign in' : 'Welcome back'}</h1>
           <p>
             {register
               ? 'Register to manage your pets and book a visit.'
-              : 'Sign in to manage your pet’s next visit.'}
+              : clinic ? 'Manage appointments, transport and pet records.' : 'Sign in to manage your pet’s next visit.'}
           </p>
           {register && (
             <Field label="Full name" name="name" autoComplete="name" required />
@@ -73,7 +77,7 @@ export default function Auth({ register = false }) {
             type="email"
             name="email"
             autoComplete="username"
-            defaultValue={register || !demoEnabled ? '' : demoEmail}
+            defaultValue={register || !demoEnabled ? '' : clinic ? 'admin@petcare.example' : demoEmail}
             required
           />
           <Field
@@ -104,47 +108,12 @@ export default function Auth({ register = false }) {
           <Button type="submit" tone="primary" disabled={busy}>
             {register ? 'Create account' : 'Sign in'}
           </Button>
-          <button
-            type="button"
-            className="link"
-            onClick={() => go(register ? '/login' : '/register')}
-          >
-            {register
-              ? 'Already registered? Sign in'
-              : 'New here? Create an account'}
-          </button>
-          {!register && (
-            <>
-              <hr />
-              <small>Working at the clinic?</small>
-              <Button
-                disabled={busy}
-                onClick={async (e) => {
-                  if (!demoEnabled) {
-                    e.currentTarget.form.elements.email.focus()
-                    setError(
-                      'Enter your clinic email and password, then sign in.',
-                    )
-                    return
-                  }
-                  setBusy(true)
-                  try {
-                    login(
-                      await authenticate(
-                        'admin@petcare.example',
-                        'DemoOnly-2026!',
-                      ),
-                    )
-                  } catch (error) {
-                    setError(error.message)
-                  } finally {
-                    setBusy(false)
-                  }
-                }}
-              >
-                Open clinic workspace
-              </Button>
-            </>
+          {clinic ? (
+            <p>{'Use the account assigned by your clinic administrator.'}</p>
+          ) : (
+            <button type="button" className="link" onClick={() => go(register ? '/login' : '/register')}>
+              {register ? 'Already registered? Sign in' : 'New here? Create an account'}
+            </button>
           )}
           <small>
             {demoEnabled
