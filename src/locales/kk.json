@@ -497,5 +497,8 @@
   "Edit pet record": "Жануар картасын өзгерту",
   "Allergies": "Аллергиялар",
   "Loading…": "Жүктелуде…",
-  "No payment due": "Төлем қажет емес"
+  "No payment due": "Төлем қажет емес",
+  "Open Halyk ePay demo": "Halyk ePay демосын ашу",
+  "Use a test card in the bank’s demo shop. Your clinic balance stays the same.": "Банктің демо-дүкенінде тест картасын пайдаланыңыз. Клиникаға төленетін сома өзгермейді.",
+  "Halyk test cards": "Halyk тест карталары"
 }

@@ -927,3 +927,6 @@
 
 .pet-portrait { width: min(100%, 260px); max-height: 260px; object-fit: contain; border-radius: 16px; }
 .shop-panel { min-width: 0; border: 0; padding: 0; }
+
+.halyk-demo { gap: .35rem; margin-block: .75rem; }
+.halyk-demo a { color: var(--accent, currentColor); text-decoration: underline; text-underline-offset: .15em; }

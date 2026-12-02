@@ -3,7 +3,7 @@ import { list, request } from './api'
 import { usePreferences } from './Preferences'
 import { Button, Badge, Card, Detail, ErrorText, Field, Title, useApp } from './ui'
 import { money } from './Payment'
-import CardPay from './CardPay'
+import CardPay, { HalykDemo } from './CardPay'
 
 const steps = { pending: ['confirm','Confirm order'], confirmed: ['ready','Ready for pickup'], ready: ['pickup','Confirm collection'] }
 
@@ -12,7 +12,7 @@ export default function Pharmacy() {
   const { tr } = usePreferences()
   const staff = user.role === 'staff', admin = user.apiRole === 'admin'
   const [data, setData] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false)
-  const [tab, setTab] = useState(() => new URLSearchParams(location.search).get('tab') === 'orders' ? 'Orders' : 'Products'), [cart, setCart] = useState({}), [pet, setPet] = useState('')
+  const [tab, setTab] = useState(() => ({ orders: 'Orders', payments: 'Payments' })[new URLSearchParams(location.search).get('tab')] || 'Products'), [cart, setCart] = useState({}), [pet, setPet] = useState('')
   const reload = useCallback(async () => {
     const [products, orders, rx, payments, categories, stock] = await Promise.all([
       list('products/?clinic='+clinic.id), list('orders/'), list('prescriptions/'), list('payments/'), list('product-categories/'), admin ? list('stock/') : []
@@ -48,7 +48,7 @@ export default function Pharmacy() {
     {tab==='Prescriptions'&&<>{staff&&<Card><h2>{tr('Issue prescription')}</h2><form className="stack" onSubmit={form(v=>send('prescriptions/',{clinic:clinic.id,pet:v.pet,product:Number(v.product),note:v.note,expires_at:new Date(v.expiry).toISOString()}))}>
       <Field label={tr('Pet')}><select name="pet" required>{petOptions}</select></Field><Field label={tr('Product')}><select name="product" required>{options}</select></Field><Field label={tr('Notes')} name="note"/><Field label={tr('Expires')} name="expiry" type="datetime-local" required/><Button type="submit">{tr('Issue prescription')}</Button></form></Card>}
       {!rx.length&&<Card>{tr('No prescriptions yet.')}</Card>}{rx.map(r=><Card key={r.id}><h2>{products.find(p=>p.id===r.product)?.name||tr('Prescription')}</h2><Detail label={tr('Pet')}>{pets.find(p=>p.id===r.pet)?.name||'—'}</Detail><p>{r.note}</p><small>{tr('Expires')} · {new Date(r.expires_at).toLocaleDateString()}</small></Card>)}</>}
-    {tab==='Payments'&&<>{!payments.length&&<Card>{tr('No payments yet.')}</Card>}{payments.map(p=><Card key={p.id}><h2>{money(p.amount)}</h2><Detail label={tr('Status')}>{tr(p.status)}</Detail><small>{p.order?tr('Order'):tr('Appointment')} · {p.order||p.appointment}</small>
+    {tab==='Payments'&&<>{!staff && !clinic.card_checkout_enabled && <Card><HalykDemo/></Card>}{!payments.length&&<Card>{tr('No payments yet.')}</Card>}{payments.map(p=><Card key={p.id}><h2>{money(p.amount)}</h2><Detail label={tr('Status')}>{tr(p.status)}</Detail><small>{p.order?tr('Order'):tr('Appointment')} · {p.order||p.appointment}</small>
       {staff&&p.method==='on_site'&&p.status==='pending'&&<Button onClick={()=>act(()=>send('payments/'+p.id+'/mark-paid/'))}>{tr('Confirm payment received')}</Button>}
       {admin&&p.status==='paid'&&!p.refunds.some(r=>r.status==='pending')&&<form className="row" onSubmit={form(v=>request('payments/'+p.id+'/refund/', {
         method:'POST', extraHeaders:{'Idempotency-Key':'refund-'+p.id+'-'+p.refunds.length+'-'+Number(v.amount).toFixed(2)},body:{amount:v.amount}

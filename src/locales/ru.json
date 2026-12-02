@@ -497,5 +497,8 @@
   "Edit pet record": "Изменить карту питомца",
   "Allergies": "Аллергии",
   "Loading…": "Загрузка…",
-  "No payment due": "Оплата не требуется"
+  "No payment due": "Оплата не требуется",
+  "Open Halyk ePay demo": "Открыть демо Halyk ePay",
+  "Use a test card in the bank’s demo shop. Your clinic balance stays the same.": "В демо-магазине банка используйте тестовую карту. Сумма к оплате в клинике останется прежней.",
+  "Halyk test cards": "Тестовые карты Halyk"
 }
