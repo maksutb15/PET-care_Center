@@ -42,12 +42,13 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
+    code = serializers.RegexField(r"^[0-9]{6}\Z", write_only=True, required=False)
     email = serializers.EmailField(max_length=100)
-    password = serializers.CharField(write_only=True, style={"input_type": "password"}, min_length=8)
+    password = serializers.CharField(write_only=True, style={"input_type": "password"}, min_length=8, trim_whitespace=False)
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name", "password"]
+        fields = ["id", "email", "first_name", "last_name", "password", "code"]
         read_only_fields = ["id"]
 
     def validate_email(self, value):
@@ -68,6 +69,15 @@ class RegistrationSerializer(serializers.ModelSerializer):
             if User.objects.filter(email__iexact=validated_data["email"]).exists():
                 raise EmailExists()
             raise
+
+
+class ResetEmailSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=100)
+
+
+class ResetPasswordSerializer(ResetEmailSerializer):
+    code = serializers.RegexField(r"^[0-9]{6}\Z")
+    password = serializers.CharField(min_length=8, max_length=256, trim_whitespace=False, write_only=True)
 
 
 class InvitationSerializer(serializers.ModelSerializer):

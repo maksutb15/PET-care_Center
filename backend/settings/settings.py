@@ -198,6 +198,9 @@ STORAGES = {
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
 # Emails in development are printed to the console.
+PETCARE_LOCAL_MAIL = False
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+PETCARE_FROM_EMAIL = os.environ.get("PETCARE_FROM_EMAIL", "")
 MAILERS = {
     'default': {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',

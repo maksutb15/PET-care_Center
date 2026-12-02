@@ -223,7 +223,7 @@ function App() {
     }
   }, [authSession, refresh])
   const staff = user?.role === 'staff'
-  const auth = path === '/login' || path === '/register'
+  const auth = ['/login', '/register', '/forgot-password'].includes(path)
   const fallback = !user ? '/login' : staff ? '/admin' : '/dashboard'
   const redirect =
     (!user && !auth) ||
@@ -287,7 +287,7 @@ function App() {
   const parts = path.split('/').filter(Boolean),
     id = parts.at(-1)
   if (redirect) screen = null
-  else if (auth) screen = <Auth key={path} register={path === '/register'} />
+  else if (auth) screen = <Auth key={path} register={path === '/register'} recovery={path === '/forgot-password'} />
   else if (!db || loadError)
     screen = (
       <main className="content">

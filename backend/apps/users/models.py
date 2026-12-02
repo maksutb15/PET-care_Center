@@ -4,7 +4,7 @@ from typing import Any
 import uuid
 
 from django.db.models import (
-    CharField,
+    CharField, PositiveSmallIntegerField, UniqueConstraint,
     EmailField,
     BooleanField,
     DateTimeField,
@@ -231,3 +231,14 @@ class Invitation(Model):
     @property
     def is_accepted(self):
         return self.accepted_at is not None
+
+
+class EmailChallenge(Model):
+    email = EmailField(max_length=100)
+    purpose = CharField(max_length=16)
+    digest = CharField(max_length=64)
+    issued_at = DateTimeField(default=timezone.now)
+    failures = PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [UniqueConstraint(fields=("email", "purpose"), name="unique_email_challenge")]

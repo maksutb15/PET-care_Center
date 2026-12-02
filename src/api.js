@@ -73,15 +73,7 @@ export function account(raw) {
     )?.clinic,
   }
 }
-export async function authenticate(email, password, name) {
-  if (name) {
-    const [first_name, ...rest] = name.trim().split(/\s+/)
-    await request('auth/register/', {
-      method: 'POST',
-      token: null,
-      body: { email, password, first_name, last_name: rest.join(' ') },
-    })
-  }
+export async function authenticate(email, password) {
   const result = await request('auth/login/', {
     method: 'POST',
     token: null,

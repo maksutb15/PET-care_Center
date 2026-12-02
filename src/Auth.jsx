@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import EmailCodeForm from './EmailCodeForm'
 import { authenticate, demoEmail, demoEnabled } from './api'
 import {
   Badge,
@@ -7,14 +8,12 @@ import {
   ErrorText,
   Field,
   Icon,
-  Modal,
   useApp,
 } from './ui'
 
-export default function Auth({ register = false }) {
+export default function Auth({ register = false, recovery = false }) {
   const { login, go } = useApp()
   const [error, setError] = useState(''),
-    [help, setHelp] = useState(false),
     [busy, setBusy] = useState(false)
   async function submit(event) {
     event.preventDefault()
@@ -24,9 +23,7 @@ export default function Auth({ register = false }) {
     setBusy(true)
     setError('')
     try {
-      const name = register ? values.get('name').trim() : undefined
-      if (register && !name) throw Error('Full name is required.')
-      login(await authenticate(email, password, name))
+      login(await authenticate(email, password))
     } catch (e) {
       setError(e.message)
     } finally {
@@ -57,95 +54,73 @@ export default function Auth({ register = false }) {
         </strong>
       </section>
       <section className="auth-panel">
-        <form className="auth-form" onSubmit={submit}>
+        {register || recovery ? <EmailCodeForm register={register} /> : <form className="auth-form" onSubmit={submit}>
           <Badge>WELCOME TO PET CARE</Badge>
-          <h1>{register ? 'Create an account' : 'Welcome back'}</h1>
-          <p>
-            {register
-              ? 'Register to manage your pets and book a visit.'
-              : 'Sign in to manage your pet’s next visit.'}
-          </p>
-          {register && (
-            <Field label="Full name" name="name" autoComplete="name" required />
-          )}
+          <h1>Welcome back</h1>
+          <p>Sign in to manage your pet’s next visit.</p>
           <Field
             label="Email"
             type="email"
             name="email"
             autoComplete="username"
-            defaultValue={register || !demoEnabled ? '' : demoEmail}
+            defaultValue={!demoEnabled ? '' : demoEmail}
             required
           />
           <Field
             label="Password"
             type="password"
             name="password"
-            autoComplete={register ? 'new-password' : 'current-password'}
-            minLength={register ? 8 : undefined}
-            defaultValue={register || !demoEnabled ? '' : 'DemoOnly-2026!'}
+            autoComplete="current-password"
+            defaultValue={!demoEnabled ? '' : 'DemoOnly-2026!'}
             required
           />
-          {register ? (
-            <Field label="Role">
-              <select name="role">
-                <option>Owner</option>
-              </select>
-            </Field>
-          ) : (
-            <button
-              type="button"
-              className="link"
-              onClick={() => setHelp(true)}
-            >
-              Forgot password?
-            </button>
-          )}
+          <button
+            type="button"
+            className="link"
+            onClick={() => go('/forgot-password')}
+          >
+            Forgot password?
+          </button>
           <ErrorText message={error} />
           <Button type="submit" tone="primary" disabled={busy}>
-            {register ? 'Create account' : 'Sign in'}
+            Sign in
           </Button>
           <button
             type="button"
             className="link"
-            onClick={() => go(register ? '/login' : '/register')}
+            onClick={() => go('/register')}
           >
-            {register
-              ? 'Already registered? Sign in'
-              : 'New here? Create an account'}
+            New here? Create an account
           </button>
-          {!register && (
-            <>
-              <hr />
-              <small>Working at the clinic?</small>
-              <Button
-                disabled={busy}
-                onClick={async (e) => {
-                  if (!demoEnabled) {
-                    e.currentTarget.form.elements.email.focus()
-                    setError(
-                      'Enter your clinic email and password, then sign in.',
-                    )
-                    return
-                  }
-                  setBusy(true)
-                  try {
-                    login(
-                      await authenticate(
-                        'admin@petcare.example',
-                        'DemoOnly-2026!',
-                      ),
-                    )
-                  } catch (error) {
-                    setError(error.message)
-                  } finally {
-                    setBusy(false)
-                  }
-                }}
-              >
-                Open clinic workspace
-              </Button>
-            </>
-          )}
+          <hr />
+          <small>Working at the clinic?</small>
+          <Button
+            disabled={busy}
+            onClick={async (e) => {
+              if (!demoEnabled) {
+                e.currentTarget.form.elements.email.focus()
+                setError(
+                  'Enter your clinic email and password, then sign in.',
+                )
+                return
+              }
+              setBusy(true)
+              try {
+                login(
+                  await authenticate(
+                    'admin@petcare.example',
+                    'DemoOnly-2026!',
+                  ),
+                )
+              } catch (error) {
+                setError(error.message)
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Open clinic workspace
+          </Button>
           <small>
             {demoEnabled
               ? 'Prototype preview · sample account'
@@ -155,18 +130,8 @@ export default function Auth({ register = false }) {
               ? 'All pet and contact details are fictional.'
               : 'Access is linked to your clinic account.'}
           </small>
-        </form>
+        </form>}
       </section>
-      {help && (
-        <Modal title="Demo sign-in help" onClose={() => setHelp(false)}>
-          <p>
-            {demoEnabled
-              ? 'For the sample owner, use alex@example.test and the password DemoOnly-2026!.'
-              : 'Contact the clinic administrator for account recovery.'}
-          </p>
-          <Button onClick={() => setHelp(false)}>Back to sign in</Button>
-        </Modal>
-      )}
     </main>
   )
 }

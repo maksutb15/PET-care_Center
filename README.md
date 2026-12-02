@@ -4,6 +4,8 @@ The working React frontend and Django API are included in this repository. See [
 
 ## Hosted configuration
 
+Registration and password recovery use a six-digit email code. Codes expire after ten minutes, allow five attempts and can be reissued after one minute. The hosted API sends transactional emails over HTTPS. Set `BREVO_API_KEY` and `PETCARE_FROM_EMAIL` in the Render environment and verify the sender in Brevo before releasing the email flows. The development settings print the email to the Django process console. Existing users keep their passwords. A successful reset revokes their previous API token.
+
 The [hosted frontend](https://pet-care-center-group11.vercel.app/login) is a Vite build on Vercel. Set `VITE_API_BASE_URL` in the Vercel production environment to the deployed Django origin followed by `/api`, then rebuild. The visit tracker opens its secure WebSocket on the same API host.
 
 `render.yaml` defines a free Docker web service and a private Key Value instance in Frankfurt. Supply the Supabase PostgreSQL **session pooler** connection URL (port 5432) as the Render secret `DATABASE_URL`. Set `FRONTEND_ORIGIN` to the exact HTTPS frontend origin. Django uses TLS and stores application tables in the `petcare` schema.

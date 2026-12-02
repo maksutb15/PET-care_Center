@@ -1,5 +1,6 @@
 from datetime import timedelta
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from apps.users.test_email_codes import last_code
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
@@ -19,9 +20,11 @@ class OwnerJourneyTests(TestCase):
         ClinicMembership.objects.create(clinic=self.clinic, user=self.driver, role=ClinicMembership.Role.TRANSPORT)
         self.client = APIClient()
 
+    @override_settings(PETCARE_LOCAL_MAIL=True)
     def test_registration_to_completed_visit_and_return(self):
         account = {'email': 'owner@journey.test', 'first_name': 'Pet', 'last_name': 'Owner', 'password': 'StrongPassword444!'}
-        self.assertEqual(self.client.post('/api/auth/register/', account).status_code, 201)
+        self.assertEqual(self.client.post('/api/auth/register/', account).status_code, 202)
+        self.assertEqual(self.client.post('/api/auth/register/', {**account, 'code': last_code()}).status_code, 201)
         login = self.client.post('/api/auth/login/', account)
         self.assertEqual(login.status_code, 200)
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + login.data['token'])
