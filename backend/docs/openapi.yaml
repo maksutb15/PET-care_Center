@@ -2538,9 +2538,136 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/payments/{id}/refunds/{refund_id}/sync/:
+    post:
+      operationId: payments_refunds_sync_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this payment.
+        required: true
+      - in: path
+        name: refund_id
+        schema:
+          type: string
+          pattern: ^[0-9a-f-]{36}$
+        required: true
+      tags:
+      - payments
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refund'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/payments/card-checkout/:
     post:
       operationId: payments_card_checkout_create
+      tags:
+      - payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardTargetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CardTargetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CardTargetRequest'
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/payments/card-on-site/:
+    post:
+      operationId: payments_card_on_site_create
       tags:
       - payments
       requestBody:
@@ -5501,6 +5628,9 @@ components:
         payment_status:
           type: string
           readOnly: true
+        payment_provider:
+          type: string
+          readOnly: true
         transport:
           allOf:
           - $ref: '#/components/schemas/TransportSummary'
@@ -5538,6 +5668,7 @@ components:
       - id
       - owner
       - owner_name
+      - payment_provider
       - payment_status
       - pet
       - pet_name
@@ -5635,6 +5766,9 @@ components:
         description:
           type: string
         opening_hours: {}
+        card_checkout_enabled:
+          type: boolean
+          readOnly: true
         timezone:
           type: string
           maxLength: 100
@@ -5651,6 +5785,7 @@ components:
           readOnly: true
       required:
       - address
+      - card_checkout_enabled
       - city
       - created_at
       - email
@@ -5674,7 +5809,7 @@ components:
           format: email
           readOnly: true
         role:
-          $ref: '#/components/schemas/Role1bbEnum'
+          $ref: '#/components/schemas/ClinicMembershipRoleEnum'
         is_active:
           type: boolean
       required:
@@ -5683,6 +5818,16 @@ components:
       - role
       - user
       - user_email
+    ClinicMembershipRoleEnum:
+      enum:
+      - clinic_staff
+      - clinic_transport
+      - clinic_admin
+      type: string
+      description: |-
+        * `clinic_staff` - Clinic Staff
+        * `clinic_transport` - Clinic Transport
+        * `clinic_admin` - Clinic Admin
     ClinicRequest:
       type: object
       properties:
@@ -5839,7 +5984,7 @@ components:
         clinic:
           type: integer
         role:
-          $ref: '#/components/schemas/Role1bbEnum'
+          $ref: '#/components/schemas/ClinicMembershipRoleEnum'
         invited_by:
           type: integer
           readOnly: true
@@ -5894,7 +6039,7 @@ components:
         clinic:
           type: integer
         role:
-          $ref: '#/components/schemas/Role1bbEnum'
+          $ref: '#/components/schemas/ClinicMembershipRoleEnum'
       required:
       - clinic
       - email
@@ -6459,7 +6604,7 @@ components:
       type: object
       properties:
         role:
-          $ref: '#/components/schemas/Role1bbEnum'
+          $ref: '#/components/schemas/ClinicMembershipRoleEnum'
         is_active:
           type: boolean
     PatchedClinicRequest:
@@ -7030,6 +7175,10 @@ components:
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
           readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/RefundStatusEnum'
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -7038,6 +7187,7 @@ components:
       - amount
       - created_at
       - id
+      - status
     RefundRequestRequest:
       type: object
       properties:
@@ -7047,6 +7197,16 @@ components:
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
       required:
       - amount
+    RefundStatusEnum:
+      enum:
+      - pending
+      - succeeded
+      - failed
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `succeeded` - Succeeded
+        * `failed` - Failed
     Registration:
       type: object
       properties:
@@ -7136,16 +7296,6 @@ components:
           format: date-time
       required:
       - starts_at
-    Role1bbEnum:
-      enum:
-      - clinic_staff
-      - clinic_transport
-      - clinic_admin
-      type: string
-      description: |-
-        * `clinic_staff` - Clinic Staff
-        * `clinic_transport` - Clinic Transport
-        * `clinic_admin` - Clinic Admin
     Service:
       type: object
       properties:

@@ -27,6 +27,7 @@ class Payment(models.Model):
     method = models.CharField(max_length=12, choices=Method.choices, default=Method.ON_SITE)
     provider = models.CharField(max_length=30, default='mock')
     provider_reference = models.CharField(max_length=200, blank=True)
+    checkout_generation = models.PositiveIntegerField(default=0)
     idempotency_key = models.CharField(max_length=128)
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)
@@ -45,12 +46,23 @@ class Payment(models.Model):
 
 
 class Refund(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        SUCCEEDED = "succeeded", "Succeeded"
+        FAILED = "failed", "Failed"
+
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.SUCCEEDED)
+    request_key = models.CharField(max_length=128, null=True, blank=True)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name='refunds')
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
     provider_reference = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['payment', 'request_key'], name='payment_refund_request_key')]
 
 
 class PaymentEvent(models.Model):

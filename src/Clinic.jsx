@@ -410,8 +410,26 @@ export function Review({ visit: v }) {
 }
 export function StaffPets() {
   const { tr } = usePreferences()
-  const { pets, accountFor } = useApp()
+  const { pets, accountFor, mutate } = useApp()
   const [search, setSearch] = useState('')
+  const [editing, setEditing] = useState(null)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  async function saveRecord(event) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const body = { weight_kg: fields.get('weight_kg') || null, allergies: fields.get('allergies').trim(), notes: fields.get('notes').trim() }
+    setSaving(true)
+    setError('')
+    try {
+      await mutate(() => request('pets/' + editing.id + '/', { method: 'PATCH', body }))
+      setEditing(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSaving(false)
+    }
+  }
   const filtered = pets.filter(
     (p) =>
       !p.archived &&
@@ -432,17 +450,28 @@ export function StaffPets() {
       <div className="service-grid">
         {filtered.map((p) => (
           <Card key={p.id}>
-            <Icon id="b33e7" />
+            {p.portrait ? <img className="pet-portrait" src={p.portrait} alt={p.name}/> : <Icon id="b33e7" />}
             <h2>{p.name}</h2>
             <Detail label={tr('Owner')}>{accountFor(p)}</Detail>
             <Detail label={tr('Species')}>{tr(p.species)}</Detail>
             <Detail label={tr('Size')}>{tr(p.size)}</Detail>
             <strong>{tr('Handling notes')}</strong>
             <p>{p.notes || tr('No handling notes added.')}</p>
+            {p.allergies && <Detail label={tr('Allergies')}>{p.allergies}</Detail>}
+            <Button onClick={() => {setEditing(p); setError('')}}>{tr('Edit pet record')}</Button>
           </Card>
         ))}
       </div>
       {!filtered.length && <p>{tr('No pets found.')}</p>}
+      {editing && <Modal title={editing.name} onClose={() => !saving && setEditing(null)}>
+        <form className="stack" onSubmit={saveRecord}>
+          <Field label={tr('Weight (kg)')} name="weight_kg" type="number" step="0.01" min="0.01" max="9999.99" defaultValue={editing.weight_kg ?? ''}/>
+          <Field label={tr('Allergies')}><textarea name="allergies" defaultValue={editing.allergies}/></Field>
+          <Field label={tr('Handling notes')}><textarea name="notes" defaultValue={editing.notes}/></Field>
+          <ErrorText message={error}/>
+          <Button type="submit" tone="primary" disabled={saving}>{tr('Save changes')}</Button>
+        </form>
+      </Modal>}
     </>
   )
 }

@@ -484,5 +484,18 @@
   "confirmed": "Подтверждён",
   "Pay by card": "Оплатить картой",
   "Resume card payment": "Продолжить оплату картой",
-  "Card payments are not enabled at this clinic.": "Клиника ещё не подключила оплату картой."
+  "Card payments are not enabled at this clinic.": "Клиника ещё не подключила оплату картой.",
+  "The service price is saved with your booking.": "Цена услуги фиксируется при записи.",
+  "Clinic staff can also record an on-site payment.": "Сотрудник также может принять оплату в клинике.",
+  "Switch to on-site payment": "Выбрать оплату в клинике",
+  "Add service": "Добавить услугу",
+  "Service name": "Название услуги",
+  "Unavailable for booking": "Запись закрыта",
+  "Available for booking": "Открыта для записи",
+  "succeeded": "Выполнен",
+  "Check refund status": "Проверить возврат",
+  "Edit pet record": "Изменить карту питомца",
+  "Allergies": "Аллергии",
+  "Loading…": "Загрузка…",
+  "No payment due": "Оплата не требуется"
 }

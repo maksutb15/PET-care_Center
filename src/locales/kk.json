@@ -484,5 +484,18 @@
   "confirmed": "Расталды",
   "Pay by card": "Картамен төлеу",
   "Resume card payment": "Картамен төлеуді жалғастыру",
-  "Card payments are not enabled at this clinic.": "Клиника карта төлемдерін әлі қосқан жоқ."
+  "Card payments are not enabled at this clinic.": "Клиника карта төлемдерін әлі қосқан жоқ.",
+  "The service price is saved with your booking.": "Қызмет бағасы жазылу кезінде бекітіледі.",
+  "Clinic staff can also record an on-site payment.": "Қызметкер төлемді клиникада да қабылдай алады.",
+  "Switch to on-site payment": "Клиникада төлеуді таңдау",
+  "Add service": "Қызмет қосу",
+  "Service name": "Қызмет атауы",
+  "Unavailable for booking": "Жазылу жабық",
+  "Available for booking": "Жазылуға болады",
+  "succeeded": "Орындалды",
+  "Check refund status": "Қайтарым күйін тексеру",
+  "Edit pet record": "Жануар картасын өзгерту",
+  "Allergies": "Аллергиялар",
+  "Loading…": "Жүктелуде…",
+  "No payment due": "Төлем қажет емес"
 }

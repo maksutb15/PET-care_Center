@@ -149,16 +149,54 @@ export function Overview() {
 }
 export function Catalogue() {
   const { tr } = usePreferences()
-  const { catalogue, book, user, mutate } = useApp(),
-    staff = user.role === 'staff'
+  const { catalogue, book, user, mutate, clinic } = useApp(),
+    staff = user.role === 'staff',
+    admin = staff && user.apiRole === 'admin'
   const [category, setCategory] = useState('All services'),
     [edit, setEdit] = useState(null),
-    [error, setError] = useState('')
+    [error, setError] = useState(''),
+    [saving, setSaving] = useState(false)
+  function openEditor(service) {
+    setError('')
+    setEdit(service)
+  }
+  async function saveService(event) {
+    event.preventDefault()
+    if (saving) return
+    const form = new FormData(event.currentTarget)
+    const isNew = !edit.id
+    const body = {
+      description: form.get('description').trim(),
+      duration_minutes: Number(form.get('minutes')),
+      price: form.get('cost'),
+      is_active: form.has('active'),
+    }
+    if (isNew) {
+      body.clinic = clinic.id
+      body.name = form.get('name').trim()
+    }
+    setError('')
+    setSaving(true)
+    try {
+      await mutate(() => request(isNew ? 'services/' : 'services/' + edit.id + '/', {
+        method: isNew ? 'POST' : 'PATCH',
+        body,
+      }))
+      setEdit(null)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setSaving(false)
+    }
+  }
   return (
     <>
       <Title sub={tr('Choose a service. We’ll help you find the right time.')}>
         {tr('Care for every chapter')}
       </Title>
+      {admin && <Button tone="primary" onClick={() => openEditor({ minutes: 30, price: '', active: true })}>
+        {tr('Add service')}
+      </Button>}
       <div className="row filters">
         {['All services', 'Wellness', 'Preventive care', 'Diagnostics'].map(
           (c) => (
@@ -177,10 +215,11 @@ export function Catalogue() {
         {catalogue
           .filter((s) => category === 'All services' || s.category === category)
           .map((s) => (
-            <Card key={s.name}>
+            <Card key={s.id}>
               <Icon id={s.icon} />
               <h2>{tr(s.name)}</h2>
               <p>{tr(s.description)}</p>
+              {!s.active && <Badge>{tr('Unavailable for booking')}</Badge>}
               <small className="row">
                 <em>{tr('{count} min', { count: s.minutes })}</em>{tr('In-clinic visit')}
                 {s.cost && ' · ' + s.cost}
@@ -189,7 +228,7 @@ export function Catalogue() {
                 <Button
                   className="full"
                   onClick={() =>
-                    staff ? setEdit(s) : book({ service: s.name })
+                    staff ? openEditor(s) : book({ serviceId: s.id })
                   }
                 >
                   {staff ? tr('Edit service') : tr('Choose service')}
@@ -208,42 +247,19 @@ export function Catalogue() {
         </div>
       </Card>
       {edit && (
-        <Modal title={tr(edit.name)} onClose={() => setEdit(null)}>
-          <form
-            className="stack"
-            onSubmit={async (e) => {
-              e.preventDefault()
-              const f = new FormData(e.currentTarget)
-              try {
-                await mutate(() =>
-                  request('services/' + edit.id + '/', {
-                    method: 'PATCH',
-                    body: {
-                      description: f.get('description').trim(),
-                      duration_minutes: Number(f.get('minutes')),
-                      price: f.get('cost') || '0',
-                    },
-                  }),
-                )
-                setEdit(null)
-                setError('')
-              } catch (e) {
-                setError(e.message)
-              }
-            }}
-          >
+        <Modal title={edit.id ? tr(edit.name) : tr('Add service')} onClose={() => !saving && setEdit(null)}>
+          <form className="stack" onSubmit={saveService}>
+            {!edit.id && <Field label={tr('Service name')} name="name" maxLength={120} required />}
             <Field
               label={tr('Description')}
               name="description"
-              defaultValue={edit.description}
-              required
+              defaultValue={edit.description || ''}
             />
             <Field
               label={tr('Duration (minutes)')}
               name="minutes"
               type="number"
               min="1"
-              max="60"
               defaultValue={edit.minutes}
               required
             />
@@ -253,10 +269,16 @@ export function Catalogue() {
               type="number"
               min="0"
               step=".01"
+              max="99999999.99"
               defaultValue={edit.price}
+              required
             />
+            <label className="row">
+              <input type="checkbox" name="active" defaultChecked={edit.active} />
+              {tr('Available for booking')}
+            </label>
             <ErrorText message={error} />
-            <Button type="submit" tone="primary">
+            <Button type="submit" tone="primary" disabled={saving}>
               {tr('Save service')}
             </Button>
           </form>

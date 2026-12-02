@@ -84,24 +84,28 @@ def collect_on_site(appointment, actor):
     return payment
 
 
-def refund_payment(payment, amount, actor):
-    refunded = payment.refunds.aggregate(total=Sum('amount'))['total'] or Decimal('0')
-    if payment.status != Payment.Status.PAID or amount <= 0 or amount > payment.amount - refunded:
+def refund_payment(payment, amount, actor, request_key=None):
+    if request_key:
+        if len(request_key) > 128:
+            raise ValidationError({'Idempotency-Key': 'Provide a key of 1 to 128 characters.'})
+        previous = payment.refunds.filter(request_key=request_key).first()
+        if previous:
+            if previous.amount != amount:
+                raise PaymentConflict()
+            return previous
+    reserved = payment.refunds.exclude(status=Refund.Status.FAILED).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+    if payment.status != Payment.Status.PAID or amount <= 0 or amount > payment.amount - reserved:
         raise ValidationError({'amount': 'Refund must not exceed the remaining paid amount.'})
-    refund = Refund.objects.create(payment=payment, amount=amount, actor=actor)
+    if payment.method == Payment.Method.ONLINE and payment.provider == 'stripe':
+        from .card_refunds import submit_after_commit
+        refund = Refund.objects.create(payment=payment, amount=amount, actor=actor, request_key=request_key, status=Refund.Status.PENDING)
+        submit_after_commit(refund)
+        return refund
+    refund = Refund.objects.create(payment=payment, amount=amount, actor=actor, request_key=request_key)
     if payment.method == Payment.Method.ONLINE:
-        if payment.provider == 'stripe':
-            from .card import stripe_api
-            session = stripe_api('checkout/sessions/' + payment.provider_reference)
-            result = stripe_api('refunds', {'payment_intent':session['payment_intent'],
-                'amount':int(amount*100)}, f'refund:{payment.pk}:{int(refunded*100)}:{int(amount*100)}')
-            if result.get('status') != 'succeeded':
-                raise ValidationError('Refund is awaiting confirmation from the card provider.')
-            refund.provider_reference = result['id']
-        else:
-            refund.provider_reference = get_provider(payment.provider).refund(payment, refund)
+        refund.provider_reference = get_provider(payment.provider).refund(payment, refund)
         refund.save(update_fields=['provider_reference'])
-    transition(payment, Payment.Status.REFUNDED if refunded + amount == payment.amount else Payment.Status.PAID, actor)
+    transition(payment, Payment.Status.REFUNDED if reserved + amount == payment.amount else Payment.Status.PAID, actor)
     return refund
 
 
@@ -110,23 +114,13 @@ def cancel_target_payment(actor, **target):
     if payment is None:
         return
     if payment.provider == 'stripe' and payment.status == Payment.Status.PENDING:
-        from .card import reconcile, stripe_api
-        if not payment.provider_reference:
-            raise ValidationError('Resume card checkout before cancelling, so the payment can be reconciled.')
-        path = 'checkout/sessions/' + payment.provider_reference
-        session = stripe_api(path)
-        reconcile(payment, session)
-        if session['status'] == 'open':
-            stripe_api(path + '/expire', {}, f'expire:{payment.provider_reference}')
-        elif session['status'] != 'expired' and payment.status != Payment.Status.PAID:
-            raise ValidationError('Card payment is processing. Try again after confirmation.')
+        from .card import close_card_session
+        close_card_session(payment)
     if payment.status == Payment.Status.PAID:
-        refunded = payment.refunds.aggregate(total=Sum('amount'))['total'] or Decimal('0')
-        remaining = payment.amount - refunded
+        reserved = payment.refunds.exclude(status=Refund.Status.FAILED).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+        remaining = payment.amount - reserved
         if remaining:
             refund_payment(payment, remaining, actor)
-        else:
-            transition(payment, Payment.Status.REFUNDED, actor)
     elif payment.status == Payment.Status.PENDING:
         transition(payment, Payment.Status.CANCELLED, actor)
 

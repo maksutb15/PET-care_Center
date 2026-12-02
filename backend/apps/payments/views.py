@@ -12,7 +12,7 @@ from apps.booking.models import Appointment
 from apps.clinics.access import CLINIC_MANAGERS, has_clinic_role, managed_clinic_ids
 from apps.clinics.models import ClinicMembership
 from apps.core.pagination import ApiPagination
-from .models import Payment, PaymentEvent
+from .models import Payment, PaymentEvent, Refund
 from .providers import get_provider
 from .serializers import PaymentSerializer, PaymentCreateSerializer, RefundRequestSerializer, RefundSerializer, WebhookSerializer, WebhookResponseSerializer
 from .services import create_payment, mark_paid, refund_payment, transition
@@ -76,7 +76,22 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
             item = Payment.objects.select_for_update().get(pk=item.pk)
             if not has_clinic_role(request.user, item.clinic_id, [ClinicMembership.Role.ADMIN]):
                 raise PermissionDenied('Clinic administrator required.')
-            refund = refund_payment(item, serializer.validated_data['amount'], request.user)
+            refund = refund_payment(item, serializer.validated_data['amount'], request.user, request.headers.get('Idempotency-Key') or None)
+        refund.refresh_from_db()
+        return Response(RefundSerializer(refund).data)
+
+    @extend_schema(request=None, responses=RefundSerializer)
+    @action(detail=True, methods=['post'], url_path=r'refunds/(?P<refund_id>[0-9a-f-]{36})/sync')
+    def sync_refund(self, request, pk=None, refund_id=None):
+        from .card_refunds import sync_refund
+        item = self.get_object()
+        with transaction.atomic():
+            payment = Payment.objects.select_for_update().get(pk=item.pk)
+            if not has_clinic_role(request.user, payment.clinic_id, [ClinicMembership.Role.ADMIN]):
+                raise PermissionDenied('Clinic administrator required.')
+            refund = get_object_or_404(Refund, pk=refund_id, payment=payment)
+            if payment.provider == 'stripe':
+                sync_refund(payment, refund)
         return Response(RefundSerializer(refund).data)
 
 

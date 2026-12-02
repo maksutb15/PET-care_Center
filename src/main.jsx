@@ -9,6 +9,7 @@ import {
   Brand,
   Icon,
   Badge,
+  ErrorText,
   Modal,
   Button,
   isActive,
@@ -34,6 +35,30 @@ const navIcons = {
   Appointments: ['db6fa', 'b5283'],
   Transport: ['67277', 'ba4fd'],
   'Pet records': ['6b9f9', 'cf3c9'],
+}
+function OwnerReminders({ openVisit }) {
+  const { tr, language } = usePreferences()
+  const { clinic } = useApp()
+  const [rows, setRows] = useState(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    setError('')
+    request('reminders/', { signal: controller.signal })
+      .then(setRows)
+      .catch(err => { if (!controller.signal.aborted) setError(err.message) })
+    return () => controller.abort()
+  }, [attempt])
+  if (error) return <><ErrorText message={error}/><Button onClick={() => setAttempt(attempt + 1)}>{tr('Retry')}</Button></>
+  if (!rows) return <p role="status">{tr('Loading…')}</p>
+  if (!rows.length) return <p>{tr('No upcoming reminders.')}</p>
+  const time = new Intl.DateTimeFormat(language, { dateStyle:'medium', timeStyle:'short', timeZone:clinic.timezone })
+  return rows.map(row => <button key={row.type + row.appointment} className="list-link" onClick={() => openVisit(row.appointment)}>
+    <strong>{row.pet_name} · {tr(row.type === 'pickup' ? 'Pickup' : row.service_name)}</strong>
+    <small>{time.format(new Date(row.starts_at))}{row.type === 'pickup' && row.pickup_address && ' · ' + row.pickup_address}</small>
+    {row.type === 'pickup' && row.driver_name && <small>{tr('Driver')} · {row.driver_name}</small>}
+  </button>)
 }
 function Shell({ children, section }) {
   const { tr, formatDay, clock } = usePreferences()
@@ -147,9 +172,11 @@ function Shell({ children, section }) {
           {menu === 'account' ? (
             <>
               <p>{tr(driver ? 'Driver workspace' : staff ? 'Clinic workspace' : 'Owner workspace')}</p>
-              <Button onClick={() => { setMenu(''); go('/account') }}>My account</Button>
+              <Button onClick={() => { setMenu(''); go('/account') }}>{tr('My account')}</Button>
               <Button onClick={logout}>{tr('Sign out')}</Button>
             </>
+          ) : user.role === 'owner' ? (
+            <OwnerReminders openVisit={id => {setMenu(''); go('/appointments/' + id)}}/>
           ) : (
             <>
               {notifications.length ? (

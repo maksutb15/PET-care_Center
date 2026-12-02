@@ -63,6 +63,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
     clinic_name = serializers.CharField(source="clinic.name", read_only=True)
     ends_at = serializers.SerializerMethodField()
     payment_status = serializers.CharField(read_only=True)
+    payment_provider = serializers.CharField(source="payment.provider", read_only=True, default=None)
 
     def get_ends_at(self, obj) -> datetime:
         return obj.starts_at + timedelta(minutes=obj.service.duration_minutes)
@@ -83,7 +84,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
         model = Appointment
         validators = []  # Slot conflicts are checked under the clinic lock and return 409.
         fields = ["id", "clinic", "owner", "pet", "service",
-                  "starts_at", "status", "created_at", "payment_status", "transport",
+                  "starts_at", "status", "created_at", "payment_status", "payment_provider", "transport",
                   "pet_name", "service_name", "service_duration_minutes", "clinic_name", "ends_at", "price_snapshot"]
         read_only_fields = ["id", "owner", "status", "created_at", "payment_status", "price_snapshot"]
 

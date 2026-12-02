@@ -125,7 +125,7 @@ export async function loadWorkspace({ token }) {
   ])
   const today = localDay(clinic.timezone)
   const catalogue = serviceRows
-    .filter((s) => s.is_active && s.clinic === clinic.id)
+    .filter((s) => s.clinic === clinic.id && (s.is_active || user.apiRole === 'admin'))
     .map((s) => {
       const [category, icon] = serviceThemes[s.name] || ['Wellness', '8f7b5']
       return {
@@ -133,6 +133,7 @@ export async function loadWorkspace({ token }) {
         name: s.name,
         description: s.description,
         minutes: s.duration_minutes,
+        active: s.is_active,
         price: s.price,
         cost: s.price + ' ₸',
         category,
@@ -181,6 +182,7 @@ export async function loadWorkspace({ token }) {
         }).format(start),
         status: statusNames[v.status],
         paymentStatus: v.payment_status,
+        paymentProvider: v.payment_provider,
         price: v.price_snapshot,
         transport: t
           ? {

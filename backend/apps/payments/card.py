@@ -1,4 +1,8 @@
+import hashlib
+import hmac
 import json
+import time
+import uuid
 import os
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -59,57 +63,111 @@ class CardResponse(serializers.Serializer):
     paid = serializers.BooleanField()
 
 
+def locked_target(request):
+    serializer = CardTarget(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    field, pk = next(iter(serializer.validated_data.items()))
+    model = Appointment if field == 'appointment' else Order
+    target = get_object_or_404(model.objects.select_for_update(), pk=pk, owner=request.user)
+    amount = target.price_snapshot if field == 'appointment' else target.total_amount
+    if target.status == 'cancelled' or amount <= 0:
+        raise ValidationError('There is no outstanding amount for this booking.')
+    return field, target, amount
+
+
+def close_card_session(payment):
+    # A checkout URL is only returned after its reference is committed.
+    if not payment.provider_reference:
+        return
+    path = 'checkout/sessions/' + payment.provider_reference
+    session = stripe_api(path)
+    reconcile(payment, session)
+    if session['status'] == 'open':
+        session = stripe_api(path + '/expire', {}, 'expire:' + payment.provider_reference)
+        reconcile(payment, session)
+    if session['status'] != 'expired' and payment.status != Payment.Status.PAID:
+        raise ValidationError('Card payment is processing. Try again after confirmation.')
+
+
 class CardCheckout(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     @extend_schema(request=CardTarget, responses=CardResponse)
+    @transaction.atomic
     def post(self, request):
-        data = CardTarget(data=request.data)
-        data.is_valid(raise_exception=True)
-        field, pk = next(iter(data.validated_data.items()))
-        model = Appointment if field == 'appointment' else Order
+        field, target, amount = locked_target(request)
         if not all(os.environ.get(name) for name in ('STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET')):
             raise ProviderUnavailable('Card payments are not enabled at this clinic.')
-        with transaction.atomic():
-            target = get_object_or_404(model.objects.select_for_update(), pk=pk, owner=request.user)
-            amount = target.price_snapshot if field == 'appointment' else target.total_amount
-            if target.status == 'cancelled' or amount <= 0:
-                raise ValidationError('There is no outstanding amount for this booking.')
-            payment, created = Payment.objects.get_or_create(**{field:target}, defaults={
-                'owner':request.user, 'amount':amount, 'method':'online','provider':'stripe',
-                'idempotency_key':f'card:{field}:{pk}'})
-            if created:
-                PaymentEvent.objects.create(payment=payment, to_status='pending', actor=request.user)
-            if payment.provider != 'stripe' or payment.method != 'online':
-                raise ValidationError('Another payment method is already recorded.')
-        # Persist payment identity before contacting the processor so retries reuse the same session.
-        with transaction.atomic():
-            payment = Payment.objects.select_for_update().get(pk=payment.pk)
-            if payment.status == 'paid':
-                return Response({'paid':True})
-            if payment.status != 'pending':
-                raise ValidationError('Payment is closed.')
-            session = None
-            if payment.provider_reference:
-                session = stripe_api('checkout/sessions/' + payment.provider_reference)
-                reconcile(payment, session)
-                if payment.status == 'paid':
-                    return Response({'paid':True})
-            if not session or session['status'] == 'expired':
-                origin = os.environ.get('FRONTEND_ORIGIN','https://pet-care-center-group11.vercel.app').rstrip('/')
-                result_url = origin + (f'/appointments/{pk}' if field == 'appointment' else '/pharmacy?tab=orders')
-                session = stripe_api('checkout/sessions', {
-                    'mode':'payment','payment_method_types[0]':'card','client_reference_id':str(payment.pk),
-                    'line_items[0][quantity]':1, 'line_items[0][price_data][currency]':payment.currency.lower(),
-                    'line_items[0][price_data][unit_amount]':int(payment.amount*100),
-                    'line_items[0][price_data][product_data][name]':'Pet Care Center',
-                    'success_url':result_url,'cancel_url':result_url,
-                }, f'checkout:{payment.pk}:{payment.provider_reference or "first"}')
-                payment.provider_reference = session['id']
-                payment.save(update_fields=['provider_reference'])
-            if session.get('status') != 'open' or not (session.get('url') or '').startswith('https://checkout.stripe.com/'):
-                raise ValidationError('Payment is processing. Check again shortly.')
-            return Response({'url':session['url'], 'paid':False})
+        origin = os.environ.get('FRONTEND_ORIGIN', 'https://pet-care-center-group11.vercel.app').rstrip('/')
+        # Even if the first request times out and rolls back locally, its retry identifies the same session.
+        stable_id = uuid.uuid5(uuid.NAMESPACE_URL, f'{origin}/card/{field}/{target.pk}/{request.user.pk}')
+        payment, created = Payment.objects.select_for_update().get_or_create(**{field: target}, defaults={
+            'pk': stable_id, 'owner': request.user, 'amount': amount, 'method': 'online', 'provider': 'stripe',
+            'idempotency_key': f'card:{field}:{target.pk}'})
+        if payment.status == Payment.Status.PAID:
+            return Response({'paid': True})
+        if payment.status != Payment.Status.PENDING:
+            raise ValidationError('Payment is closed.')
+        if payment.method == Payment.Method.ON_SITE:
+            payment.method = Payment.Method.ONLINE
+            payment.provider = 'stripe'
+            payment.provider_reference = ''
+        elif payment.provider != 'stripe':
+            raise ValidationError('Another payment method is already recorded.')
+        if created:
+            PaymentEvent.objects.create(payment=payment, to_status='pending', actor=request.user)
+        session = None
+        if payment.provider_reference:
+            session = stripe_api('checkout/sessions/' + payment.provider_reference)
+            reconcile(payment, session)
+            if payment.status == Payment.Status.PAID:
+                return Response({'paid': True})
+        if not session or session['status'] == 'expired':
+            result_url = origin + (f'/appointments/{target.pk}' if field == 'appointment' else '/pharmacy?tab=orders')
+            fields = {
+                'mode': 'payment', 'payment_method_types[0]': 'card', 'client_reference_id': str(payment.pk),
+                'line_items[0][quantity]': 1, 'line_items[0][price_data][currency]': payment.currency.lower(),
+                'line_items[0][price_data][unit_amount]': int(payment.amount * 100),
+                'line_items[0][price_data][product_data][name]': 'Pet Care Center',
+                'success_url': result_url, 'cancel_url': result_url,
+            }
+            previous = payment.provider_reference or 'first'
+            key = f'checkout:{payment.pk}:{previous}'
+            if payment.checkout_generation:
+                key += f':{payment.checkout_generation}'
+            session = stripe_api('checkout/sessions', fields, key)
+            payment.provider_reference = session['id']
+            payment.save(update_fields=['provider_reference', 'method', 'provider'])
+        if session.get('status') != 'open' or not (session.get('url') or '').startswith('https://checkout.stripe.com/'):
+            raise ValidationError('Payment is processing. Check again shortly.')
+        return Response({'url': session['url'], 'paid': False})
+
+
+class CardOnSite(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(request=CardTarget, responses=CardResponse)
+    @transaction.atomic
+    def post(self, request):
+        field, target, amount = locked_target(request)
+        payment = get_object_or_404(Payment.objects.select_for_update(), **{field: target})
+        if payment.status == Payment.Status.PAID:
+            return Response({'paid': True})
+        if payment.status != Payment.Status.PENDING:
+            raise ValidationError('Payment is closed.')
+        if payment.method == Payment.Method.ON_SITE:
+            return Response({'paid': False})
+        if payment.provider != 'stripe':
+            raise ValidationError('Another payment method is already recorded.')
+        close_card_session(payment)
+        if payment.status == Payment.Status.PAID:
+            return Response({'paid': True})
+        payment.method = Payment.Method.ON_SITE
+        payment.provider = 'on_site'
+        payment.provider_reference = ''
+        payment.checkout_generation += 1
+        payment.save(update_fields=['method', 'provider', 'provider_reference', 'checkout_generation'])
+        return Response({'paid': False})
 
 
 class CardNotification(APIView):
@@ -119,7 +177,6 @@ class CardNotification(APIView):
     @extend_schema(exclude=True)
     def post(self, request):
         # Treat notifications solely as hints. Verify the status independently with Stripe.
-        import hashlib, hmac, time
         secret = os.environ.get('STRIPE_WEBHOOK_SECRET','')
         parts = [part.split('=',1) for part in request.headers.get('Stripe-Signature','').split(',') if '=' in part]
         timestamp = next((v for k,v in parts if k=='t'),'')
@@ -135,4 +192,7 @@ class CardNotification(APIView):
                 payment=Payment.objects.select_for_update().filter(provider='stripe',provider_reference=session_id).first()
                 if payment and payment.status=='pending':
                     reconcile(payment,stripe_api('checkout/sessions/'+session_id))
+        elif request.data.get('type') in ('refund.created', 'refund.updated', 'refund.failed'):
+            from .card_refunds import handle_refund_notification
+            handle_refund_notification(request.data.get('data', {}).get('object', {}))
         return Response(status=200)

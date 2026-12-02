@@ -1,3 +1,4 @@
+import os
 import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from apps.booking.availability import WEEKDAYS
@@ -7,6 +8,11 @@ from .models import Clinic, ClinicMembership
 class ClinicSerializer(serializers.ModelSerializer):
     latitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-90, max_value=90, allow_null=True, required=False, write_only=True)
     longitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-180, max_value=180, allow_null=True, required=False, write_only=True)
+
+    card_checkout_enabled = serializers.SerializerMethodField()
+
+    def get_card_checkout_enabled(self, clinic) -> bool:
+        return bool(os.environ.get("STRIPE_SECRET_KEY") and os.environ.get("STRIPE_WEBHOOK_SECRET"))
 
     def validate_timezone(self, value):
         try:
@@ -41,7 +47,7 @@ class ClinicSerializer(serializers.ModelSerializer):
     class Meta:
         model = Clinic
         fields = ["id", "name", "email", "phone", "address", "city", "country",
-                  "description", "opening_hours", "timezone", "latitude", "longitude", "is_active", "created_at", "updated_at"]
+                  "description", "opening_hours", "card_checkout_enabled", "timezone", "latitude", "longitude", "is_active", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
 
 class ClinicMembershipSerializer(serializers.ModelSerializer):

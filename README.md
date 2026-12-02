@@ -24,7 +24,7 @@ The main idea is to provide a convenient way for pet owners to book veterinary s
 
 Owners open a priced appointment or a pharmacy order and choose **Pay by card**. The Django API calculates the amount in KZT and opens Stripe Checkout. The card number and CVC are entered on the hosted checkout page. Returning to the app leaves the payment pending until the API verifies the amount, currency and payment reference with Stripe.
 
-To enable checkout for a clinic with a Stripe merchant account, set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in the Render backend environment. In the same Stripe environment, register `https://pet-care-group11-api.onrender.com/api/payments/webhook/stripe/` for `checkout.session.completed`. Set `FRONTEND_ORIGIN` to the public site origin and redeploy the backend. Use test-mode credentials for a classroom demonstration. On-site collection remains available when the merchant integration is unconfigured.
+To enable checkout for a clinic with a Stripe merchant account, set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in the Render backend environment. In the same Stripe environment, register `https://pet-care-group11-api.onrender.com/api/payments/webhook/stripe/` for `checkout.session.completed`, `refund.created`, `refund.updated` and `refund.failed`. Set `FRONTEND_ORIGIN` to the public site origin and redeploy the backend. Use test-mode credentials for a classroom demonstration. In **Services**, the clinic administrator sets the price before an owner books. Existing bookings retain their original price. On-site collection remains available when the merchant integration is unconfigured.
 
 ## Accounts and pharmacy
 

@@ -8,7 +8,7 @@ export const money = value => value == null ? 'Not available' : new Intl.NumberF
 const names = { pending_on_site: 'Awaiting payment at clinic', paid_on_site: 'Paid at clinic', paid: 'Paid', pending: 'Pending', refunded: 'Refunded', cancelled: 'Cancelled', failed: 'Failed' }
 
 export default function Payment({ visit }) {
-  const { tr, language } = usePreferences()
+  const { tr } = usePreferences()
   const { user, mutate } = useApp()
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -19,12 +19,18 @@ export default function Payment({ visit }) {
     catch (e) { setError(e.message) }
     finally { setBusy(false) }
   }
-  const payable = visit.status !== 'Cancelled' && visit.paymentStatus === 'pending_on_site'
+  const hasCharge = Number(visit.price) > 0
+  const payable = hasCharge && visit.status !== 'Cancelled' && visit.paymentStatus === 'pending_on_site'
+  let statusLabel = names[visit.paymentStatus] || 'Not available'
+  if (visit.paymentStatus === 'pending_on_site') {
+    if (visit.status === 'Cancelled') statusLabel = 'Not due — appointment cancelled'
+    else if (!hasCharge) statusLabel = 'No payment due'
+  }
   return <div className="payment-summary">
-    {user.role === 'owner' && visit.status !== 'Cancelled' && Number(visit.price)>0 && ['pending_on_site','pending'].includes(visit.paymentStatus) && <CardPay target={{appointment:Number(visit.id)}} pending={visit.paymentStatus==='pending'} />}
+    {user.role === 'owner' && visit.status !== 'Cancelled' && Number(visit.price)>0 && (payable || (visit.paymentStatus === 'pending' && visit.paymentProvider === 'stripe')) && <CardPay target={{appointment:Number(visit.id)}} pending={visit.paymentStatus==='pending'} />}
     <Detail label={tr("Visit total")}>{money(visit.price)}</Detail>
-    <Detail label={tr("Payment")}>{tr(visit.status === 'Cancelled' && visit.paymentStatus === 'pending_on_site' ? 'Not due — appointment cancelled' : names[visit.paymentStatus] || 'Not available')}</Detail>
-    {user.role === 'owner' && payable && <small>{tr("Pay at the clinic. Your receipt status is updated by clinic staff.")}</small>}
+    <Detail label={tr("Payment")}>{tr(statusLabel)}</Detail>
+    {user.role === 'owner' && payable && <small>{tr("Clinic staff can also record an on-site payment.")}</small>}
     {user.role === 'staff' && payable && <Button onClick={() => setConfirm(true)}>{tr("Record on-site payment")}</Button>}
     {confirm && <Modal title={tr("Confirm payment received")} onClose={() => !busy && setConfirm(false)}><p>{tr('Confirm the payment for {pet}: {amount}.', { pet: visit.petName, amount: money(visit.price) })}</p><ErrorText message={error} /><div className="row"><Button disabled={busy} onClick={() => setConfirm(false)}>{tr("Back")}</Button><Button disabled={busy} tone="primary" onClick={collect}>{tr(busy ? 'Saving…' : 'Confirm payment received')}</Button></div></Modal>}
   </div>

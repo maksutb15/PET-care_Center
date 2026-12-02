@@ -44,7 +44,7 @@ class PaymentEventSerializer(serializers.ModelSerializer):
 class RefundSerializer(serializers.ModelSerializer):
     class Meta:
         model = Refund
-        fields = ['id', 'amount', 'created_at']
+        fields = ['id', 'amount', 'status', 'created_at']
         read_only_fields = fields
 
 

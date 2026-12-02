@@ -40,7 +40,7 @@ function initialDraft(options, pets, clinic, today, catalogue) {
   }
   return {
     petId: pets[0]?.id || '',
-    service: catalogue[0]?.name || '',
+    serviceId: catalogue[0]?.id || '',
     date,
     time: '',
     startsAt: '',
@@ -77,7 +77,7 @@ function Summary({ data, pet, service, transport }) {
       <hr />
       <strong>Pet Care Center</strong>
       <small>
-        Pay at the clinic. The service price is saved with your booking.
+        {tr('The service price is saved with your booking.')}
       </small>
       {transport && (
         <>
@@ -86,7 +86,6 @@ function Summary({ data, pet, service, transport }) {
               ? tr('Pickup + return requested')
               : tr('Owner will arrange travel')}
           </Badge>
-          <small>Payment is collected at the clinic.</small>
         </>
       )}
     </Card>
@@ -101,7 +100,7 @@ export function Booking({ transport }) {
     : initialDraft(draft, pets, clinic, today, catalogue)
   const petsList = pets.filter((p) => !p.archived),
     pet = petsList.find((p) => p.id === data.petId),
-    service = catalogue.find((s) => s.name === data.service) || catalogue[0]
+    service = catalogue.find((s) => s.id === data.serviceId)
   const [week, setWeek] = useState(() => weekOf(data.date)),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
@@ -324,14 +323,14 @@ export function Booking({ transport }) {
               <Field label={tr('Service')}>
                 <select
                   disabled={!!data.editId}
-                  value={data.service}
+                  value={data.serviceId}
                   onChange={(e) => {
                     setSlots(null)
-                    update({ service: e.target.value, time: '', startsAt: '' })
+                    update({ serviceId: Number(e.target.value), time: '', startsAt: '' })
                   }}
                 >
                   {catalogue.map((s) => (
-                    <option key={s.name} value={s.name}>
+                    <option key={s.id} value={s.id}>
                       {tr(s.name)} · {tr('{count} min', { count: s.minutes })}
                     </option>
                   ))}
@@ -615,7 +614,7 @@ export function Status({ visit: v }) {
                 book({
                   editId: v.id,
                   petId: v.petId,
-                  service: v.service,
+                  serviceId: v.serviceId,
                   date: v.date,
                   time: v.time,
                   withTransport: !!t,
