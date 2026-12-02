@@ -16,7 +16,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.clinics.access import has_clinic_role, managed_clinic_ids
-from apps.clinics.models import ClinicMembership
+from apps.clinics.models import Clinic, ClinicMembership
 from .models import Invitation
 from .serializers import UserSerializer, RegistrationSerializer, InvitationSerializer
 
@@ -111,6 +111,12 @@ class InvitationViewSet(viewsets.ModelViewSet):
                 raise PermissionDenied("Invitation belongs to another user.")
             if not invitation.clinic.is_active:
                 raise ValidationError("Clinic is inactive.")
+            Clinic.objects.select_for_update().get(pk=invitation.clinic_id)
+            if not has_clinic_role(invitation.invited_by, invitation.clinic_id, [ClinicMembership.Role.ADMIN]):
+                raise ValidationError("This invitation is no longer authorized. Ask your clinic administrator for a new code.")
+            existing = ClinicMembership.objects.filter(user=request.user, clinic=invitation.clinic, is_active=True).first()
+            if existing and existing.role != invitation.role:
+                raise ValidationError("You already belong to this clinic. Ask the administrator to update your role in Team.")
             ClinicMembership.objects.update_or_create(
                 user=request.user, clinic=invitation.clinic,
                 defaults={"role": invitation.role, "is_active": True},

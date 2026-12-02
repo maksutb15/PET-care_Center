@@ -12,6 +12,10 @@ On startup, the API migrates the database and initializes the clinic, six servic
 
 ## Project Overview
 
+Owners use [Pet owner sign in](https://pet-care-center-group11.vercel.app/login), employees and administrators use [Clinic sign in](https://pet-care-center-group11.vercel.app/clinic/login), and drivers use [Driver sign in](https://pet-care-center-group11.vercel.app/driver/login). The server determines the workspace from active clinic membership.
+
+In **Team**, a clinic administrator invites an employee or driver by email and shares the one-time code privately. The recipient opens **Join with an invitation** and signs in or creates a personal account using the invited email. Drivers see assigned pickups and returns. Employees assign drivers and record payment at the clinic. Owners see the booked price in KZT and the payment status in their visit details.
+
 Pet Care Center is a web-based veterinary clinic service that helps pet owners manage veterinary appointments and pet transportation.
 
 The main idea is to provide a convenient way for pet owners to book veterinary services and request transportation of their pets to and from the clinic.

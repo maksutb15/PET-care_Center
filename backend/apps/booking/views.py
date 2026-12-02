@@ -146,6 +146,18 @@ class AppointmentViewSet(viewsets.ModelViewSet):
             item.save(update_fields=["status"])
         return Response(self.get_serializer(item).data)
 
+    @extend_schema(request=None, responses=AppointmentResponseSerializer)
+    @action(detail=True, methods=["post"], url_path="mark-paid")
+    def mark_paid(self, request, pk=None):
+        from apps.payments.services import collect_on_site
+        with transaction.atomic():
+            item = self.get_object()
+            item = Appointment.objects.select_for_update().get(pk=item.pk)
+            if not has_clinic_role(request.user, item.clinic_id, CLINIC_MANAGERS):
+                raise PermissionDenied("Clinic staff required.")
+            collect_on_site(item, request.user)
+        return Response(self.get_serializer(item).data)
+
     @action(detail=True, methods=["post"])
     def complete(self, request, pk=None):
         with transaction.atomic():
@@ -159,17 +171,8 @@ class AppointmentViewSet(viewsets.ModelViewSet):
             if payment_status is not None and payment_status not in OnSitePaymentStatus.values:
                 raise ValidationError({"payment_status": "Invalid payment status."})
             if payment_status == OnSitePaymentStatus.PAID:
-                from apps.payments.models import Payment, PaymentEvent
-                from apps.payments.services import mark_paid
-                payment, created = Payment.objects.select_for_update().get_or_create(appointment=item, defaults={
-                    "owner": item.owner, "amount": item.price_snapshot,
-                    "idempotency_key": f"complete:{item.pk}",
-                })
-                if created:
-                    PaymentEvent.objects.create(payment=payment, to_status=payment.status, actor=request.user)
-                if payment.method != Payment.Method.ON_SITE:
-                    raise ValidationError("Online payment cannot be marked paid on site.")
-                mark_paid(payment, request.user)
+                from apps.payments.services import collect_on_site
+                collect_on_site(item, request.user)
             item.status = Appointment.Status.COMPLETED
             item.save(update_fields=["status"])
         return Response(self.get_serializer(item).data)

@@ -5,6 +5,7 @@ from rest_framework import serializers
 from rest_framework.generics import get_object_or_404
 from apps.booking.availability import day_slots
 from django.db.models import Q
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
@@ -121,8 +122,11 @@ class ClinicMembershipViewSet(viewsets.ReadOnlyModelViewSet):
             return qs
         return qs.filter(clinic_id__in=managed_clinic_ids(user, [ClinicMembership.Role.ADMIN]))
 
+    @transaction.atomic
     def partial_update(self, request, *args, **kwargs):
         obj = self.get_object()
+        Clinic.objects.select_for_update().get(pk=obj.clinic_id)
+        obj.refresh_from_db()
         if not has_clinic_role(request.user, obj.clinic_id, [ClinicMembership.Role.ADMIN]):
             raise PermissionDenied("Clinic admin required.")
         serializer = self.get_serializer(obj, data=request.data, partial=True)

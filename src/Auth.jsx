@@ -11,7 +11,7 @@ import {
   useApp,
 } from './ui'
 
-export default function Auth({ register = false, clinic = false }) {
+export default function Auth({ register = false, clinic = false, driver = false }) {
   const { login, go } = useApp()
   const [error, setError] = useState(''),
     [help, setHelp] = useState(false),
@@ -59,15 +59,16 @@ export default function Auth({ register = false, clinic = false }) {
       <section className="auth-panel">
         <form className="auth-form" onSubmit={submit}>
           <div className="workspace-choice" role="group" aria-label="Account type">
-            <Button aria-pressed={!clinic} onClick={() => go('/login')}>{'Pet owner'}</Button>
-            <Button aria-pressed={clinic} onClick={() => go('/clinic/login')}>{'Clinic'}</Button>
+            <Button aria-pressed={!clinic && !driver} onClick={() => go('/login')}>{'Pet owner'}</Button>
+            <Button aria-pressed={clinic} onClick={() => go('/clinic/login')}>{'Clinic employee'}</Button>
+            <Button aria-pressed={driver} onClick={() => go('/driver/login')}>Driver</Button>
           </div>
           <Badge>WELCOME TO PET CARE</Badge>
-          <h1>{register ? 'Create an account' : clinic ? 'Clinic sign in' : 'Welcome back'}</h1>
+          <h1>{register ? 'Create an account' : driver ? 'Driver sign in' : clinic ? 'Clinic sign in' : 'Pet owner sign in'}</h1>
           <p>
             {register
               ? 'Register to manage your pets and book a visit.'
-              : clinic ? 'Manage appointments, transport and pet records.' : 'Sign in to manage your pet’s next visit.'}
+              : driver ? 'View assigned journeys and confirm pickup and return.' : clinic ? 'Manage appointments, transport and pet records.' : 'Sign in to manage your pet’s next visit.'}
           </p>
           {register && (
             <Field label="Full name" name="name" autoComplete="name" required />
@@ -77,7 +78,7 @@ export default function Auth({ register = false, clinic = false }) {
             type="email"
             name="email"
             autoComplete="username"
-            defaultValue={register || !demoEnabled ? '' : clinic ? 'admin@petcare.example' : demoEmail}
+            defaultValue={register || !demoEnabled ? '' : driver ? 'driver@petcare.example' : clinic ? 'admin@petcare.example' : demoEmail}
             required
           />
           <Field
@@ -108,8 +109,8 @@ export default function Auth({ register = false, clinic = false }) {
           <Button type="submit" tone="primary" disabled={busy}>
             {register ? 'Create account' : 'Sign in'}
           </Button>
-          {clinic ? (
-            <p>{'Use the account assigned by your clinic administrator.'}</p>
+          {clinic || driver ? (
+            <div className="stack"><p>Use your personal team account.</p><Button onClick={() => go('/join')}>Join with an invitation</Button></div>
           ) : (
             <button type="button" className="link" onClick={() => go(register ? '/login' : '/register')}>
               {register ? 'Already registered? Sign in' : 'New here? Create an account'}
@@ -127,7 +128,7 @@ export default function Auth({ register = false, clinic = false }) {
         </form>
       </section>
       {help && (
-        <Modal title="Demo sign-in help" onClose={() => setHelp(false)}>
+        <Modal title="Account recovery" onClose={() => setHelp(false)}>
           <p>
             {demoEnabled
               ? 'For the sample owner, use alex@example.test and the password DemoOnly-2026!.'

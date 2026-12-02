@@ -1,3 +1,4 @@
+import Payment, { money } from './Payment'
 import React, { useEffect, useState } from 'react'
 import { clock, emptyTrip, formatDay, shiftDay, stages } from './data'
 import { fetchSlots, request, saveBooking } from './api'
@@ -69,12 +70,11 @@ function Summary({ data, pet, service, transport }) {
         {data.time ? clock(data.time) : 'Choose a time'}
       </Detail>
       <Detail label="Duration">{service.minutes} minutes</Detail>
+      <Detail label="Service price">{money(service.price)}</Detail>
       <hr />
       <strong>Pet Care Center</strong>
       <small>
-        Single-clinic prototype
-        <br />
-        All records and addresses are fictional.
+        Pay at the clinic. The service price is saved with your booking.
       </small>
       {transport && (
         <>
@@ -83,7 +83,7 @@ function Summary({ data, pet, service, transport }) {
               ? 'Pickup + return requested'
               : 'Owner will arrange travel'}
           </Badge>
-          <small>No payment is collected in this prototype.</small>
+          <small>Payment is collected at the clinic.</small>
         </>
       )}
     </Card>
@@ -542,6 +542,7 @@ export function Status({ visit: v }) {
             {clock(v.time)}
           </Detail>
           <Badge>{v.status}</Badge>
+          <Payment visit={v} />
         </Card>
         <Card>
           <h2>Pickup &amp; return</h2>

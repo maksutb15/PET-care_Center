@@ -860,7 +860,7 @@
 
 .workspace-choice {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
 }
@@ -872,3 +872,11 @@
   color: white;
   border-color: var(--color-green);
 }
+
+/* Role workspaces */
+.join-page { max-width: 760px; margin: 0 auto; padding: 32px 20px; }
+.join-page > .brand { margin-bottom: 24px; }
+.workspace-choice .btn { padding-inline: 6px; }
+.payment-summary { margin: 16px 0; padding-top: 12px; border-top: 1px solid #e0e8e3; }
+.payment-summary .btn { margin-top: 12px; }
+.table-wrap select { max-width: 220px; min-width: 170px; }

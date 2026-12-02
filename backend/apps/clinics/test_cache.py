@@ -1,4 +1,5 @@
 from unittest.mock import patch
+import time
 
 from django.conf import settings
 from django.core.cache import cache
@@ -72,6 +73,6 @@ class PublicCatalogueCacheTests(TransactionTestCase):
     def test_cache_has_bounded_ttl(self):
         self.client.get("/api/clinics/")
         key = public_catalogue_key()
-        client = cache._cache.get_client(key)
-        self.assertGreater(client.ttl(cache.make_key(key)), 0)
-        self.assertLessEqual(client.ttl(cache.make_key(key)), 1)
+        self.assertIsNotNone(cache.get(key))
+        time.sleep(1.1)
+        self.assertIsNone(cache.get(key))

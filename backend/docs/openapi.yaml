@@ -356,6 +356,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/appointments/{id}/mark-paid/:
+    post:
+      operationId: appointments_mark_paid_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this appointment.
+        required: true
+      tags:
+      - appointments
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/appointments/{id}/reschedule/:
     post:
       operationId: appointments_reschedule_create
@@ -5332,6 +5390,11 @@ components:
           type: string
           format: date-time
           readOnly: true
+        price_snapshot:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          readOnly: true
         owner_name:
           type: string
           readOnly: true
@@ -5346,6 +5409,7 @@ components:
       - payment_status
       - pet
       - pet_name
+      - price_snapshot
       - service
       - service_duration_minutes
       - service_name
@@ -7057,6 +7121,25 @@ components:
         contact_phone:
           type: string
           maxLength: 40
+        pet_name:
+          type: string
+          readOnly: true
+        pet_size:
+          type: string
+          readOnly: true
+        starts_at:
+          type: string
+          format: date-time
+          readOnly: true
+        appointment_status:
+          type: string
+          readOnly: true
+        clinic:
+          type: integer
+          readOnly: true
+        clinic_address:
+          type: string
+          readOnly: true
         handling_notes:
           type: string
         status:
@@ -7119,15 +7202,21 @@ components:
           nullable: true
       required:
       - appointment
+      - appointment_status
       - assigned_driver
+      - clinic
+      - clinic_address
       - contact_phone
       - estimated_return
       - history
       - id
+      - pet_name
+      - pet_size
       - pickup_address
       - pickup_window
       - rejection_reason
       - staff_notes
+      - starts_at
       - status
       - updated_at
       - vehicle_capacity

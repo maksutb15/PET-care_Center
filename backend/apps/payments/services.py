@@ -1,4 +1,5 @@
 from decimal import Decimal
+import uuid
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Sum
@@ -61,6 +62,26 @@ def mark_paid(payment, actor):
     if payment.status != Payment.Status.PENDING:
         raise ValidationError('Only pending payments can be paid.')
     transition(payment, Payment.Status.PAID, actor)
+
+
+def collect_on_site(appointment, actor):
+    """Caller holds the appointment lock; serialize with booking cancellation."""
+    from apps.booking.models import Appointment
+    from apps.booking.events import publish_change
+    if appointment.status == Appointment.Status.CANCELLED:
+        raise ValidationError('Cannot collect payment for a cancelled appointment.')
+    payment, created = Payment.objects.select_for_update().get_or_create(
+        appointment=appointment,
+        defaults={'owner': appointment.owner, 'amount': appointment.price_snapshot,
+                  'method': Payment.Method.ON_SITE, 'idempotency_key': f'onsite:{uuid.uuid4()}'},
+    )
+    if payment.method != Payment.Method.ON_SITE:
+        raise ValidationError('Online payments must be confirmed by the provider.')
+    if created:
+        PaymentEvent.objects.create(payment=payment, to_status=payment.status, actor=actor)
+    mark_paid(payment, actor)
+    transaction.on_commit(lambda: publish_change('appointment', appointment.pk))
+    return payment
 
 
 def refund_payment(payment, amount, actor):

@@ -84,8 +84,8 @@ class AppointmentSerializer(serializers.ModelSerializer):
         validators = []  # Slot conflicts are checked under the clinic lock and return 409.
         fields = ["id", "clinic", "owner", "pet", "service",
                   "starts_at", "status", "created_at", "payment_status", "transport",
-                  "pet_name", "service_name", "service_duration_minutes", "clinic_name", "ends_at"]
-        read_only_fields = ["id", "owner", "status", "created_at", "payment_status"]
+                  "pet_name", "service_name", "service_duration_minutes", "clinic_name", "ends_at", "price_snapshot"]
+        read_only_fields = ["id", "owner", "status", "created_at", "payment_status", "price_snapshot"]
 
     def validate(self, attrs):
         clinic = attrs.get("clinic", getattr(self.instance, "clinic", None))
@@ -150,6 +150,12 @@ class TransportAdvanceSerializer(serializers.Serializer):
 
 
 class TransportSerializer(serializers.ModelSerializer):
+    pet_name = serializers.CharField(source="appointment.pet.name", read_only=True)
+    pet_size = serializers.CharField(source="appointment.pet.size", read_only=True)
+    starts_at = serializers.DateTimeField(source="appointment.starts_at", read_only=True)
+    appointment_status = serializers.CharField(source="appointment.status", read_only=True)
+    clinic = serializers.IntegerField(source="appointment.clinic_id", read_only=True)
+    clinic_address = serializers.CharField(source="appointment.clinic.address", read_only=True)
     pickup_latitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-90, max_value=90, required=False, allow_null=True)
     pickup_longitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-180, max_value=180, required=False, allow_null=True)
     return_latitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-90, max_value=90, required=False, allow_null=True)
@@ -181,6 +187,7 @@ class TransportSerializer(serializers.ModelSerializer):
         model = TransportRequest
         fields = [
             "id", "appointment", "pickup_address", "contact_phone",
+            "pet_name", "pet_size", "starts_at", "appointment_status", "clinic", "clinic_address",
             "handling_notes", "status", "assigned_driver", "updated_at",
             "return_address", "staff_notes", "rejection_reason", "history",
             "preferred_pickup", "pickup_window", "estimated_return", "vehicle_capacity",

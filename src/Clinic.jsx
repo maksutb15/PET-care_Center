@@ -1,3 +1,4 @@
+import Payment from './Payment'
 import React, { useState } from 'react'
 import { clock, formatDay, stages } from './data'
 import { request } from './api'
@@ -235,7 +236,7 @@ export function Review({ visit: v }) {
         {v.service} · {clock(v.time)}
       </Detail>
       <Detail label="Status">{v.status}</Detail>
-      <Detail label="Payment">{v.paymentStatus.replaceAll('_', ' ')}</Detail>
+      <Payment visit={v} />
       {v.status === 'Confirmed' && (
         <Button tone="primary" onClick={completeVisit}>
           Complete appointment
@@ -257,7 +258,7 @@ export function Review({ visit: v }) {
       >
         {t ? 'Review pickup & return' : 'Review appointment'}
       </Title>
-      {(!t || !requested) && appointment}
+      {appointment}
       {t && (
         <>
           <Card className={requested ? 'warm notice' : 'mint notice'}>

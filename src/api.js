@@ -47,7 +47,7 @@ export async function request(
   }
   return data
 }
-async function list(path, token) {
+export async function list(path, token) {
   const records = []
   for (let page = 1; ; page++) {
     const data = await request(
@@ -66,10 +66,12 @@ export function account(raw) {
     email: raw.email,
     name:
       [raw.first_name, raw.last_name].filter(Boolean).join(' ') || raw.email,
-    role: staff ? 'staff' : 'owner',
+    role: staff ? 'staff' : raw.role === 'driver' ? 'driver' : 'owner',
+    firstName: raw.first_name,
+    lastName: raw.last_name,
     apiRole: raw.role,
     clinic: raw.memberships?.find((m) =>
-      ['clinic_admin', 'clinic_staff'].includes(m.role),
+      (raw.role === 'admin' ? ['clinic_admin'] : raw.role === 'driver' ? ['clinic_transport'] : ['clinic_staff']).includes(m.role),
     )?.clinic,
   }
 }
@@ -119,14 +121,15 @@ export async function loadWorkspace({ token }) {
     (c) => c.is_active && (!user.clinic || c.id === user.clinic),
   )
   if (!clinic) throw Error('No active clinic is available.')
-  const [petRows, serviceRows, visits, trips, drivers] = await Promise.all([
-    list('pets/', token),
-    list('services/', token),
-    list('appointments/', token),
+  const [petRows, serviceRows, visits, trips, drivers, members] = await Promise.all([
+    user.role === 'driver' ? [] : list('pets/', token),
+    user.role === 'driver' ? [] : list('services/', token),
+    user.role === 'driver' ? [] : list('appointments/', token),
     list('transport/', token),
     user.role === 'staff'
       ? request('clinics/' + clinic.id + '/drivers/', { token })
       : [],
+    user.apiRole === 'admin' ? list('memberships/', token) : [],
   ])
   const today = localDay(clinic.timezone)
   const catalogue = serviceRows
@@ -139,7 +142,7 @@ export async function loadWorkspace({ token }) {
         description: s.description,
         minutes: s.duration_minutes,
         price: s.price,
-        cost: Number(s.price) > 0 ? s.price + ' ₸' : '',
+        cost: s.price + ' ₸',
         category,
         icon,
       }
@@ -192,6 +195,7 @@ export async function loadWorkspace({ token }) {
         }).format(start),
         status: statusNames[v.status],
         paymentStatus: v.payment_status,
+        price: v.price_snapshot,
         transport: t
           ? {
               id: t.id,
@@ -222,6 +226,8 @@ export async function loadWorkspace({ token }) {
     pets,
     catalogue,
     drivers,
+    trips: trips.filter(t => t.clinic === clinic.id),
+    members: members.filter(m => m.clinic === clinic.id),
     visits: appointments.sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
   }
 }

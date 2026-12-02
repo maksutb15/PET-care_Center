@@ -16,11 +16,16 @@ import {
   tripLabel,
 } from './ui'
 import Auth from './Auth'
+import Driver from './Driver'
+import { Team, Join, Profile } from './Team'
 import { Overview, Catalogue, PetPage, VisitList } from './Owner'
 import { Booking, Status } from './Booking'
 import { Clinic, Review, StaffPets } from './Clinic'
 
 const navIcons = {
+  'My trips': ['67277', 'ba4fd'],
+  'Team': ['6b9f9', 'cf3c9'],
+  'My account': ['6b9f9', 'cf3c9'],
   Overview: ['3640c', '58d2c'],
   'My pets': ['6b9f9', 'cf3c9'],
   Services: ['511e3', 'd8153'],
@@ -30,16 +35,19 @@ const navIcons = {
 }
 function Shell({ children, section }) {
   const { user, go, logout, visits, petFor, today } = useApp(),
-    staff = user.role === 'staff'
+    staff = user.role === 'staff',
+    driver = user.role === 'driver'
   const [menu, setMenu] = useState(''),
     [mobile, setMobile] = useState(false)
-  const links = staff
+  const links = driver ? [['My trips', '/driver'], ['My account', '/account']] : staff
     ? [
         ['Overview', '/admin'],
         ['Appointments', '/admin/appointments'],
         ['Transport', '/admin/transport'],
         ['Pet records', '/admin/pets'],
         ['Services', '/admin/services'],
+        ...(user.apiRole === 'admin' ? [['Team', '/admin/team']] : []),
+        ['My account', '/account'],
       ]
     : [
         ['Overview', '/dashboard'],
@@ -47,6 +55,7 @@ function Shell({ children, section }) {
         ['Services', '/services'],
         ['Appointments', '/appointments'],
         ['Transport', '/transport'],
+        ['My account', '/account'],
       ]
   const notifications = visits.filter(
     (v) =>
@@ -67,7 +76,7 @@ function Shell({ children, section }) {
           </button>
         </div>
         <small className="workspace">
-          {staff ? 'CLINIC' : 'OWNER'} WORKSPACE
+          {driver ? 'DRIVER' : staff ? 'CLINIC' : 'OWNER'} WORKSPACE
         </small>
         <nav>
           {links.map(([title, path]) => (
@@ -118,7 +127,7 @@ function Shell({ children, section }) {
               <Icon id="7509f" />
             </button>
             <button className="portal" onClick={() => setMenu('account')}>
-              <Badge>{staff ? 'Staff' : 'Owner'} portal</Badge>
+              <Badge>{driver ? 'Driver' : user.apiRole === 'admin' ? 'Administrator' : staff ? 'Employee' : 'Owner'} portal</Badge>
             </button>
           </div>
         </div>
@@ -131,7 +140,8 @@ function Shell({ children, section }) {
         >
           {menu === 'account' ? (
             <>
-              <p>{staff ? 'Clinic workspace' : 'Owner workspace'}</p>
+              <p>{driver ? 'Driver workspace' : staff ? 'Clinic workspace' : 'Owner workspace'}</p>
+              <Button onClick={() => { setMenu(''); go('/account') }}>My account</Button>
               <Button onClick={logout}>Sign out</Button>
             </>
           ) : (
@@ -223,12 +233,14 @@ function App() {
     }
   }, [authSession, refresh])
   const staff = user?.role === 'staff'
-  const auth = ['/login', '/clinic/login', '/register'].includes(path)
-  const fallback = !user ? '/login' : staff ? '/admin' : '/dashboard'
+  const driver = user?.role === 'driver'
+  const auth = ['/login', '/clinic/login', '/driver/login', '/register', '/join'].includes(path)
+  const fallback = !user ? '/login' : driver ? '/driver' : staff ? '/admin' : '/dashboard'
   const redirect =
     (!user && !auth) ||
     path === '/' ||
-    (user && !auth && path.startsWith('/admin') !== staff)
+    (user && !auth && path !== '/account' && (driver ? !path.startsWith('/driver') : path.startsWith('/driver') || path.startsWith('/admin') !== staff)) ||
+    (path === '/admin/team' && user && user.apiRole !== 'admin')
   useEffect(() => {
     if (redirect) go(fallback, true)
   }, [redirect, fallback, path])
@@ -238,6 +250,8 @@ function App() {
     catalogue = [],
     today = '',
     drivers = [],
+    trips = [],
+    members = [],
     clinic,
   } = db || {}
   const petFor = (v) => pets.find((p) => p.id === v?.petId)
@@ -259,7 +273,7 @@ function App() {
     setLoadError('')
     setAuthSession(next)
     setDraft(null)
-    go(next.user.role === 'staff' ? '/admin' : '/dashboard')
+    go(next.user.role === 'driver' ? '/driver' : next.user.role === 'staff' ? '/admin' : '/dashboard')
   }
   async function logout() {
     try {
@@ -287,7 +301,8 @@ function App() {
   const parts = path.split('/').filter(Boolean),
     id = parts.at(-1)
   if (redirect) screen = null
-  else if (auth) screen = <Auth key={path} register={path === '/register'} clinic={path === '/clinic/login'} />
+  else if (path === '/join') screen = <Join />
+  else if (auth) screen = <Auth key={path} register={path === '/register'} clinic={path === '/clinic/login'} driver={path === '/driver/login'} />
   else if (!db || loadError)
     screen = (
       <main className="content">
@@ -307,7 +322,10 @@ function App() {
       </main>
     )
   else {
-    if (path === '/dashboard') screen = <Overview />
+    if (path === '/account') { section = 'My account'; screen = <Profile /> }
+    else if (path === '/driver') { section = 'My trips'; screen = <Driver /> }
+    else if (path === '/admin/team') { section = 'Team'; screen = <Team /> }
+    else if (path === '/dashboard') screen = <Overview />
     else if (path === '/pets' || path.startsWith('/pets/')) {
       section = 'My pets'
       screen = <PetPage id={parts[1]} />
@@ -354,6 +372,8 @@ function App() {
         catalogue,
         today,
         drivers,
+        trips,
+        members,
         clinic,
         mutate,
         refresh,
