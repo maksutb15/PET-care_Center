@@ -2,4 +2,4 @@
 
 The backend has been expanded beyond the first phase. See [README.md](README.md) for up-to-date installation, API routes, permission roles, invitations, and test commands.
 
-The written TSIS scope includes an owner web interface and a clinic web interface, which are **not** part of the current backend-only implementation. Manual transport dispatch remains within MVP scope.
+Owners, clinic staff, administrators and assigned drivers use the React application in this repository. The clinic dispatches transport manually. [Screens and API coverage](docs/frontend-coverage.md) · [Classroom walkthrough](../artifacts/defense/README.md)

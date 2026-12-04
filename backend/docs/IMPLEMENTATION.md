@@ -1,6 +1,6 @@
 # Backend implementation report
 
-Scope: Group 11 backend and API contract, C1-C18. No frontend or live deployment.
+This historical report records the Group 11 backend milestones C1–C18. For the subsequent full-stack release and its deployment, see the [project README](../../README.md) and [screen coverage](frontend-coverage.md).
 
 Each task below has a separate commit and was checked with Django system checks, migration consistency and the complete then-current test suite against dedicated disposable Redis. New app tests were included when introduced.
 

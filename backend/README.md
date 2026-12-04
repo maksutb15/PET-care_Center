@@ -320,12 +320,10 @@ Mock webhooks require X-Payment-Signature: hex HMAC-SHA256 of the exact JSON bod
 with PAYMENT_WEBHOOK_SECRET. Body: event_id, payment_id, status (paid/failed/cancelled),
 amount, currency. Replays do not repeat state changes; amounts/currency must match.
 No card data is accepted, stored or logged; unsupported input fields are rejected.
-MockProvider performs no real charge and returns no external checkout URL. Real
-provider selection uses PAYMENT_PROVIDER; the disabled Halyk scaffold fails closed
-with 503 until implemented and merchant credentials are supplied via environment.
-Halyk ePay was selected as the Kazakhstan integration target because it publishes
-[hosted payment documentation](https://epayment.kz/en-US/docs). No live payment
-processing is enabled by this repository.
+The generic mock provider simulates ledger transitions. The Halyk integration
+uses `POST /api/payments/halyk/checkout/` and checks the transaction directly
+with the bank on notification or when the owner opens the receipt. The hosted
+classroom site uses the bank sandbox. [Halyk configuration and production onboarding](../README.md#halyk-epay)
 
 Appointment price_snapshot freezes the price at booking. Migration preserves
 legacy paid_on_site invoices; historical prices unavailable before this change
@@ -404,12 +402,8 @@ test instance** between repeated suite runs so auth throttle counters do not per
 Browser CORS explicitly permits Idempotency-Key; OpenAPI/Postman include required
 payment/webhook headers. Postman public auth endpoints do not inherit a token.
 
-Remaining operational work: team PM/sponsor Change Request signatures, selecting
-and provisioning the Render account, durable photo storage, and merchant onboarding
-plus implementation/verification of the real provider scaffolds. No live service
-or real payment has been deployed/charged. Mock routes are estimates; optional
-automatic driver suggestions remain unimplemented. Frontend, teleconsultations,
-card storage/processing, social login, MFA and medical advice generation remain
-outside this backend delivery. SQLite race tests are skipped; PostgreSQL CI checks
-slot, payment and stock races. Real provider network failures need provider-specific
-idempotent reconciliation before enabling a production adapter.
+The Django API is hosted on Render and the React application on Vercel. Profile
+and pet thumbnails persist in the database. Routes provide time estimates and
+dispatchers assign drivers. PostgreSQL exercises slot, payment and stock races.
+Real Halyk settlement requires the clinic's bank contract and production terminal
+configuration. [Current release and operational settings](../README.md)

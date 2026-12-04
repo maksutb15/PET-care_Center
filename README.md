@@ -152,6 +152,7 @@ In another browser session, select **Open clinic workspace**, open **Transport**
 | Pet owner | `alex@example.test` | `DemoOnly-2026!` |
 | Clinic administrator | `admin@petcare.example` | `DemoOnly-2026!` |
 | Clinic staff | `staff@petcare.example` | `DemoOnly-2026!` |
+| Assigned driver | `driver@petcare.example` | `DemoOnly-2026!` |
 
 The seed command creates fictional records and schedules the example visits on the next weekday. Run it only against a local demo database. Sample sign-in shortcuts are available in development with `VITE_DEMO_LOGIN=1`.
 
