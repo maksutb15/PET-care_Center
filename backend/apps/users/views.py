@@ -6,9 +6,8 @@ from apps.core.pagination import ApiPagination
 import hashlib
 import secrets
 from datetime import timedelta
+from django.conf import settings
 from django.contrib.auth import authenticate
-from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import generics, permissions, status, viewsets
@@ -22,6 +21,8 @@ from apps.clinics.models import Clinic, ClinicMembership
 from .models import CustomUser, Invitation
 from .serializers import UserSerializer, RegistrationSerializer, InvitationSerializer, ResetEmailSerializer, ResetPasswordSerializer
 from .email_codes import DeliveryUnavailable, consume, issue, mail_enabled
+from .recovery import RecoveryContact
+from .passwords import set_recovered_password
 
 
 class CodeRequested(serializers.Serializer):
@@ -38,6 +39,8 @@ def invalid_code():
 
 class MailStatus(serializers.Serializer):
     email_codes = serializers.BooleanField()
+    local_mailpit = serializers.BooleanField(required=False)
+    clinics = RecoveryContact(many=True, required=False)
 
 
 class MailStatusView(APIView):
@@ -46,7 +49,13 @@ class MailStatusView(APIView):
 
     @extend_schema(responses=MailStatus)
     def get(self, request):
-        return Response({"email_codes": mail_enabled()}, headers={"Cache-Control": "no-store"})
+        data = {"email_codes": mail_enabled()}
+        if settings.PETCARE_MAILPIT_INBOX and settings.PETCARE_LOCAL_MAIL:
+            data["local_mailpit"] = True
+        if not data["email_codes"]:
+            clinics = Clinic.objects.filter(is_active=True).order_by("name", "pk")
+            data["clinics"] = RecoveryContact(clinics, many=True).data
+        return Response(data, headers={"Cache-Control": "no-store"})
 
 
 class RegisterView(generics.CreateAPIView):
@@ -107,13 +116,7 @@ class ResetConfirmView(APIView):
         with transaction.atomic():
             user = CustomUser.objects.select_for_update().filter(email__iexact=email, is_active=True).first()
             if user and user.has_usable_password() and consume(email, "reset", data["code"], user.password):
-                try:
-                    validate_password(data["password"], user)
-                except DjangoValidationError as exc:
-                    raise ValidationError({"password": exc.messages}) from exc
-                user.set_password(data["password"])
-                user.save(update_fields=["password"])
-                Token.objects.filter(user=user).delete()
+                set_recovered_password(user, data["password"])
                 return Response(status=status.HTTP_204_NO_CONTENT)
         invalid_code()
 

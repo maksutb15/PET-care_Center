@@ -150,6 +150,7 @@ class CustomUser(AbstractBaseUser,PermissionsMixin):
         null=True,
     )
     portrait = TextField(blank=True, default='')
+    backup_code_digest = CharField(max_length=64, blank=True, default='', editable=False)
     preferred_language = CharField(
         max_length=10,
         choices=[(lang,lang) for lang in PREFERRED_LANGUAGES],
@@ -243,3 +244,15 @@ class EmailChallenge(Model):
 
     class Meta:
         constraints = [UniqueConstraint(fields=("email", "purpose"), name="unique_email_challenge")]
+
+
+class RecoveryRequest(Model):
+    user = ForeignKey(settings.AUTH_USER_MODEL, on_delete=CASCADE)
+    issued_by = ForeignKey(settings.AUTH_USER_MODEL, on_delete=PROTECT, null=True,
+                           related_name='issued_recovery_requests')
+    clinic = ForeignKey("clinics.Clinic", on_delete=CASCADE)
+    requested_at = DateTimeField(default=timezone.now)
+    closed_at = DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [UniqueConstraint(fields=("clinic", "user"), name="unique_recovery_request")]

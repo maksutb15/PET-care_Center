@@ -105,4 +105,4 @@ export const tripLabel = (t) =>
   t?.status === 'Requested'
     ? 'Awaiting clinic review'
     : t?.status || 'No transport'
-export const isActive = (v) => ['Requested', 'Confirmed'].includes(v.status)
+export { isActive } from './data'

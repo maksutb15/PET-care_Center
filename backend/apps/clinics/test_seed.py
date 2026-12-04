@@ -52,3 +52,11 @@ class InitializeClinicTests(TestCase):
         with self.assertRaises(CommandError):
             call_command('initialize_clinic')
         self.assertFalse(ClinicMembership.objects.exists())
+
+    def test_bootstrap_preserves_edited_clinic_contact(self):
+        call_command('initialize_clinic')
+        Clinic.objects.update(email='reception@clinic.kz', phone='+7 (727) 111-22-33')
+        call_command('initialize_clinic')
+        clinic = Clinic.objects.get()
+        self.assertEqual(clinic.email, 'reception@clinic.kz')
+        self.assertEqual(clinic.phone, '+7 (727) 111-22-33')

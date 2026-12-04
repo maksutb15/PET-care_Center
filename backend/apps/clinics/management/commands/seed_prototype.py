@@ -33,6 +33,7 @@ class Command(BaseCommand):
             return person
 
         account("admin@petcare.example", "Clinic", "administrator", ClinicMembership.Role.ADMIN)
+        account("qa.tester@petcare.example", "QA", "Tester", ClinicMembership.Role.ADMIN)
         driver = account("driver@petcare.example", "Jordan", "Demo", ClinicMembership.Role.TRANSPORT)
         account("staff@petcare.example", "Clinic", "staff", ClinicMembership.Role.STAFF)
         zone = ZoneInfo(clinic.timezone)

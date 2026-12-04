@@ -4,7 +4,9 @@ The working React frontend and Django API are included in this repository. See [
 
 ## Hosted configuration
 
-With email delivery enabled, registration and password recovery use six-digit codes. Codes expire after ten minutes, allow five attempts and can be reissued after one minute. Set `BREVO_API_KEY` and the verified sender `PETCARE_FROM_EMAIL` in Render. Development settings print the email in the Django console. A successful password reset revokes the previous API token. Without a configured sender, hosted registration remains available and the recovery screen directs users to the clinic administrator.
+With email delivery enabled, registration and password recovery use six-digit codes. Codes expire after ten minutes, allow five attempts and can be reissued after one minute. On the free Render service, set `BREVO_API_KEY` and the verified sender `PETCARE_FROM_EMAIL` to deliver through Brevo's HTTPS API. [Render SMTP port availability](https://render.com/articles/can-i-send-email-over-smtp-from-render)
+
+Users can also create a single-use backup code in **My account** by confirming their current password. **Forgot password?** accepts a previously saved code and a new password. When email delivery is unavailable, the recovery page shows the clinic's published contact details and offers a private request to its administrator. After independently verifying the account holder's identity an administrator can issue a short-lived code for an eligible account belonging to that clinic. Administrative accounts use their own saved code or the configured email channel. A successful reset invalidates previous API tokens and backup codes.
 
 The [hosted frontend](https://pet-care-center-group11.vercel.app/login) is a Vite build on Vercel. Set `VITE_API_BASE_URL` in the Vercel production environment to the deployed Django origin followed by `/api`, then rebuild. The visit tracker opens its secure WebSocket on the same API host.
 
@@ -141,6 +143,14 @@ npm ci
 
 Start the app with `npm run dev:full`. The command reuses running Pet Care Center services, starts any missing service and opens the [sign-in page](http://127.0.0.1:5174/login) in your default browser once both services are ready. Ctrl+C stops the services started by that terminal. The single-process local configuration uses SQLite, an in-memory cache and an in-memory Channels layer. The standard backend configuration supports PostgreSQL and Redis. [Backend setup](backend/README.md)
 
+### Local email and SMTP
+
+For a classroom demonstration, start Mailpit before starting Django. With Docker, run `docker compose -f backend/compose.yaml up -d mailpit` and then `npm run dev:full`. On Windows without Docker, extract the official Mailpit executable to `.npm-cache/tools/mailpit/mailpit.exe` and run the same npm command. The launcher starts it on loopback. If the development server is already running, restart it to pick up the mail settings. [Mailpit installation](https://mailpit.axllent.org/docs/install/)
+
+Register a demo account, then open the local inbox to read the verification code. Sign out, choose **Forgot password?**, request another code, and use the newest password-reset email to change the password. The inbox captures development emails on this computer. Local development without Mailpit writes the emails to the Django console. [Local inbox](http://127.0.0.1:8025)
+
+On a host that supports outbound SMTP, set `PETCARE_EMAIL_MODE=smtp`, `PETCARE_SMTP_HOST`, `PETCARE_SMTP_PORT`, `PETCARE_SMTP_SECURITY` (`starttls` or `ssl`), `PETCARE_SMTP_USER`, `PETCARE_SMTP_PASSWORD` and `PETCARE_FROM_EMAIL` in the backend environment. For Gmail, use `smtp.gmail.com`, port `587`, `starttls`, and the sender's Gmail address and app password. For Mailtrap Email Sandbox, use the SMTP details from your sandbox inbox. [Google app passwords](https://support.google.com/mail/answer/185833) · [Mailtrap Email Sandbox](https://docs.mailtrap.io/email-sandbox)
+
 ## Demonstration
 
 Select **Sign in** for Alex Morgan and Milo. To try a fresh owner, select **New here? Create an account**, add a pet and book a visit. Select a service, an available date and a time. On the next screen, use the checkbox beside **Request pickup & return** to include or skip transport.
@@ -151,6 +161,7 @@ In another browser session, select **Open clinic workspace**, open **Transport**
 | --- | --- | --- |
 | Pet owner | `alex@example.test` | `DemoOnly-2026!` |
 | Clinic administrator | `admin@petcare.example` | `DemoOnly-2026!` |
+| QA tester (local clinic administrator) | `qa.tester@petcare.example` | `DemoOnly-2026!` |
 | Clinic staff | `staff@petcare.example` | `DemoOnly-2026!` |
 | Assigned driver | `driver@petcare.example` | `DemoOnly-2026!` |
 

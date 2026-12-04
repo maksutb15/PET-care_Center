@@ -1,8 +1,10 @@
 import { PreferenceControls, usePreferences } from './Preferences'
 import React, { useState } from 'react'
 import EmailCodeForm from './EmailCodeForm'
+import { RecoveryInbox } from './RecoverySupport'
 import ClinicSettings from './ClinicSettings'
 import PetPhoto from './PetPhoto'
+import { BackupCodeSettings } from './BackupCode'
 import { account, authenticate, request } from './api'
 import { Badge, Brand, Button, Card, ErrorText, Field, Title, useApp } from './ui'
 
@@ -49,6 +51,7 @@ export function Team() {
       <thead><tr>{['Email','Role','Status','Expires'].map(label=><th key={label}>{tr(label)}</th>)}</tr></thead>
       <tbody>{invitations.map(row=><tr key={row.id}><td>{row.email}</td><td>{tr(roleLabels[row.role])}</td><td>{tr(row.accepted_at?'Accepted':Date.parse(row.expires_at)<Date.now()?'Expired':'Pending')}</td><td>{new Date(row.expires_at).toLocaleDateString(document.documentElement.lang)}</td></tr>)}</tbody>
     </table></div>}</Card>
+    <RecoveryInbox key={clinic.id} clinicId={clinic.id}/>
   </>
 }
 
@@ -120,5 +123,5 @@ export function Profile() {
       </form>
     </Card>
     {user.apiRole === 'admin' ? <ClinicSettings key={clinic.id}/> : <Card><h2>{clinic.name}</h2><p>{clinic.address}</p><p>{clinic.phone}</p><p>{clinic.email}</p></Card>}
-    </div><ErrorText message={error} />{saved && <p role="status">{tr(saved)}</p>}</>
+    </div><ErrorText message={error} />{saved && <p role="status">{tr(saved)}</p>}<BackupCodeSettings/></>
 }

@@ -484,6 +484,69 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/auth/backup-code/:
+    post:
+      operationId: auth_backup_code_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateBackupCodeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GenerateBackupCodeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GenerateBackupCodeRequest'
+        required: true
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedBackupCode'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/auth/login/:
     post:
       operationId: auth_login_create
@@ -819,6 +882,64 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/auth/password-reset/backup/:
+    post:
+      operationId: auth_password_reset_backup_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetWithBackupCodeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResetWithBackupCodeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResetWithBackupCodeRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/auth/password-reset/confirm/:
     post:
       operationId: auth_password_reset_confirm_create
@@ -835,6 +956,128 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/ResetPasswordRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/auth/recovery-help/{clinic_id}/:
+    post:
+      operationId: auth_recovery_help_create
+      parameters:
+      - in: path
+        name: clinic_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetEmailRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResetEmailRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResetEmailRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/auth/recovery-help/confirm/:
+    post:
+      operationId: auth_recovery_help_confirm_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistedResetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssistedResetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssistedResetRequest'
         required: true
       security:
       - {}
@@ -1026,6 +1269,207 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Clinic'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/clinics/{clinic_id}/recovery-requests/:
+    get:
+      operationId: clinics_recovery_requests_list
+      parameters:
+      - in: path
+        name: clinic_id
+        schema:
+          type: integer
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - clinics
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRecoveryItemList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/clinics/{clinic_id}/recovery-requests/{id}/close/:
+    post:
+      operationId: clinics_recovery_requests_close_create
+      parameters:
+      - in: path
+        name: clinic_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinics
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/clinics/{clinic_id}/recovery-requests/{id}/issue/:
+    post:
+      operationId: clinics_recovery_requests_issue_create
+      parameters:
+      - in: path
+        name: clinic_id
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - clinics
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifiedIdentityRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VerifiedIdentityRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VerifiedIdentityRequest'
+        required: true
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedCode'
           description: ''
         '400':
           content:
@@ -6108,6 +6552,27 @@ components:
         * `booked` - Booked
         * `cancelled` - Cancelled
         * `completed` - Completed
+    AssistedResetRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 100
+        code:
+          type: string
+          minLength: 1
+          pattern: ^[a-zA-Z0-9_-]{24}$
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+          maxLength: 256
+      required:
+      - code
+      - email
+      - password
     CardResponse:
       type: object
       properties:
@@ -6400,6 +6865,16 @@ components:
         * `male` - Male
         * `female` - Female
         * `unknown` - Unknown
+    GenerateBackupCodeRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 256
+      required:
+      - current_password
     HalykHistoryItem:
       type: object
       properties:
@@ -6532,6 +7007,21 @@ components:
       - clinic
       - email
       - role
+    IssuedBackupCode:
+      type: object
+      properties:
+        backup_code:
+          type: string
+          readOnly: true
+      required:
+      - backup_code
+    IssuedCode:
+      type: object
+      properties:
+        code:
+          type: string
+      required:
+      - code
     Location:
       type: object
       properties:
@@ -6616,6 +7106,12 @@ components:
       properties:
         email_codes:
           type: boolean
+        local_mailpit:
+          type: boolean
+        clinics:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecoveryContact'
       required:
       - email_codes
     MembershipSummary:
@@ -7040,6 +7536,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Product'
+    PaginatedRecoveryItemList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecoveryItem'
     PaginatedServiceList:
       type: object
       required:
@@ -7683,6 +8202,47 @@ components:
       - name
       - price
       - sku
+    RecoveryContact:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: Clinic name
+          maxLength: 200
+        email:
+          type: string
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+      required:
+      - email
+      - id
+      - name
+      - phone
+    RecoveryItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        requested_at:
+          type: string
+          format: date-time
+        can_issue_code:
+          type: boolean
+          readOnly: true
+      required:
+      - can_issue_code
+      - email
+      - id
     Refund:
       type: object
       properties:
@@ -7850,6 +8410,28 @@ components:
           maxLength: 256
       required:
       - code
+      - email
+      - password
+    ResetWithBackupCodeRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 100
+        backup_code:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 64
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+          maxLength: 256
+      required:
+      - backup_code
       - email
       - password
     Service:
@@ -8350,6 +8932,13 @@ components:
       - id
       - memberships
       - role
+    VerifiedIdentityRequest:
+      type: object
+      properties:
+        identity_verified:
+          type: boolean
+      required:
+      - identity_verified
     WebhookRequest:
       type: object
       properties:

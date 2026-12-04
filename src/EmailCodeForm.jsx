@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { authenticate, request, list } from './api'
 import { Badge, Button, ErrorText, Field, useApp } from './ui'
+import { AdministratorCodeForm, RecoverySupport } from './RecoverySupport'
+
+const onLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
 
 export default function EmailCodeForm({ register, teamRole, onRegistered, tr = text => text }) {
   const { login, go } = useApp()
@@ -13,15 +16,15 @@ export default function EmailCodeForm({ register, teamRole, onRegistered, tr = t
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [mailAvailable, setMailAvailable] = useState(null)
+  const [mailStatus, setMailStatus] = useState(null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    if (register) return
+    if (register && !onLoopback) return
     const controller = new AbortController()
     setError('')
     request('auth/mail-status/', { token: null, signal: controller.signal })
-      .then(result => setMailAvailable(result.email_codes))
-      .catch(err => { if (!controller.signal.aborted) setError(err.message) })
+      .then(result => {if (!controller.signal.aborted) setMailStatus(result)})
+      .catch(err => { if (!controller.signal.aborted && !register) setError(err.message) })
     return () => controller.abort()
   }, [register, attempt])
   const signInPath = teamRole === 'clinic_staff' ? '/clinic/login' : teamRole === 'clinic_transport' ? '/driver/login' : '/login'
@@ -80,15 +83,16 @@ export default function EmailCodeForm({ register, teamRole, onRegistered, tr = t
     }
   }
   if (step === 'pending') return <section className="auth-form"><h1>{tr('Account created')}</h1><p role="status">{tr('Your clinic administrator must activate your access in Team. Then sign in with the email and password you chose.')}</p><Button onClick={() => go(signInPath)}>{tr('Back to sign in')}</Button></section>
-  if (!register && mailAvailable !== true) return <section className="auth-form">
+  if (!register && !mailStatus?.email_codes) return <section className="auth-form">
     <h1>{tr('Reset your password')}</h1>
     {error ? <><ErrorText message={error}/><Button onClick={() => setAttempt(attempt + 1)}>{tr('Retry')}</Button></>
-      : <p role="status">{tr(mailAvailable === null ? 'Loading…' : 'Contact the clinic administrator for account recovery.')}</p>}
+      : mailStatus ? <RecoverySupport clinics={mailStatus.clinics || []} tr={tr}/> : <p role="status">{tr('Loading…')}</p>}
+    {mailStatus && <AdministratorCodeForm tr={tr}/>}
     <Button onClick={() => go(signInPath)}>{tr('Back to sign in')}</Button>
   </section>
   const title = step === 'done' ? 'Password updated' : verifying ? (register ? 'Verify your email' : 'Choose a new password') : register ? (teamRole === 'clinic_transport' ? 'Create a driver account' : teamRole === 'clinic_staff' ? 'Create an employee account' : 'Create an account') : 'Reset your password'
   return (
-    <form className="auth-form" onSubmit={submit}>
+    <><form className="auth-form" onSubmit={submit}>
       <Badge>{tr('WELCOME TO PET CARE')}</Badge>
       <h1>{tr(title)}</h1>
       {step === 'done' ? <p role="status">{tr('You can now sign in with your new password.')}</p> : <>
@@ -96,6 +100,7 @@ export default function EmailCodeForm({ register, teamRole, onRegistered, tr = t
           {register && <Field label={tr('Full name')} value={name} onChange={e => setName(e.target.value)} autoComplete="name" required />}
           <Field label={tr('Email')} type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required />
         </>}
+        {verifying && onLoopback && mailStatus?.local_mailpit === true && <a href="http://127.0.0.1:8025" target="_blank" rel="noopener noreferrer">{tr('Open the local Mailpit inbox')}</a>}
         {verifying && <Field label={tr('Verification code')} value={code} onChange={e => setCode(e.target.value)}
           inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required />}
         {((register && !verifying) || (!register && verifying)) && <Field
@@ -113,6 +118,6 @@ export default function EmailCodeForm({ register, teamRole, onRegistered, tr = t
         </>}
       </>}
       <Button disabled={busy} onClick={() => go(signInPath)}>{tr('Back to sign in')}</Button>
-    </form>
+    </form>{!register && step === 'request' && <AdministratorCodeForm tr={tr}/>}</>
   )
 }

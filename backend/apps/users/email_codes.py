@@ -1,6 +1,7 @@
 import json
 import secrets
 from datetime import timedelta
+from email.utils import formataddr
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
@@ -21,15 +22,23 @@ class DeliveryUnavailable(APIException):
 
 
 def mail_enabled():
-    return settings.PETCARE_LOCAL_MAIL or bool(settings.BREVO_API_KEY and settings.PETCARE_FROM_EMAIL)
+    if settings.PETCARE_EMAIL_MODE == "smtp" or settings.PETCARE_LOCAL_MAIL:
+        return True
+    return settings.PETCARE_EMAIL_MODE in {"auto", "brevo"} and bool(settings.BREVO_API_KEY and settings.PETCARE_FROM_EMAIL)
 
 
 def deliver(email, purpose, code):
     action = "complete your registration" if purpose == "register" else "reset your password"
     subject = "Pet Care Center verification code"
     message = f"Use {code} to {action} at Pet Care Center. It expires in 10 minutes. If you did not request this, ignore this email."
-    if settings.PETCARE_LOCAL_MAIL:
-        send_mail(subject, message, "clinic@petcare.example", [email])
+    if settings.PETCARE_LOCAL_MAIL or settings.PETCARE_EMAIL_MODE == "smtp":
+        sender = formataddr(("Pet Care Center", settings.PETCARE_FROM_EMAIL or "clinic@petcare.example"))
+        try:
+            sent = send_mail(subject, message, sender, [email])
+        except OSError as exc:
+            raise DeliveryUnavailable() from exc
+        if sent != 1:
+            raise DeliveryUnavailable()
         return
     if not settings.BREVO_API_KEY or not settings.PETCARE_FROM_EMAIL:
         raise DeliveryUnavailable()

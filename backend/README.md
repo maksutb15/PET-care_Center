@@ -34,6 +34,9 @@ Authentication endpoints:
 - `POST /api/auth/login/` → `{"token":"..."}`
 - `POST /api/auth/logout/`
 - `GET/PATCH /api/auth/me/`
+- `GET /api/auth/mail-status/` reports whether email codes are available.
+- `POST /api/auth/password-reset/` requests an email code, and `POST /api/auth/password-reset/confirm/` consumes it with a new password.
+- `POST /api/auth/backup-code/` issues a single-use backup code after a password check. `POST /api/auth/password-reset/backup/` accepts that code. [Local inbox and SMTP configuration](../README.md#local-email-and-smtp)
 
 For authenticated requests: `Authorization: Token <token>`.
 
@@ -134,7 +137,7 @@ python manage.py test apps.users apps.clinics apps.pets apps.booking apps.core
 
 Start Redis before running tests. The suite exercises actual Redis caching and channel delivery, transaction rollback/commit behavior, permission revocation, broker failure handling, HTTP logging and readiness. CI starts its own Redis service and uses Redis databases 14/15. Run tests only against a disposable development/test Redis instance.
 
-This repo provides the **backend REST API and Django Admin**, not a React frontend. The attached Word project brief additionally expects owner/clinic web interfaces; these remain future work. Driver schedule/capacity is coordinated manually, as in the MVP specification. For production, configure `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS`, HTTPS, a durable DB such as PostgreSQL, email delivery, file upload security and appropriate logging. SQLite cannot provide PostgreSQL row-lock guarantees for concurrent overlap checks.
+The React frontend in the repository root uses this API for the owner, clinic and driver workspaces. Clinic staff coordinate driver schedules and capacity. For production, configure `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS`, HTTPS, a durable database such as PostgreSQL, email delivery, file upload security and appropriate logging. PostgreSQL supplies row-level locking for concurrent booking checks. [Full-stack setup](../README.md#local-setup-on-windows)
 
 ## Решения
 

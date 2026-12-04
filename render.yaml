@@ -17,6 +17,10 @@ services:
         value: https://pet-care-center-group11.vercel.app
       - key: DATABASE_URL
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: PETCARE_FROM_EMAIL
+        sync: false
       - key: REDIS_URL
         fromService:
           type: keyvalue

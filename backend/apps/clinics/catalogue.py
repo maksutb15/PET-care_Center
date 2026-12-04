@@ -1,14 +1,17 @@
 from apps.booking.models import Service
 
-from .models import Clinic
+from .models import Clinic, ClinicMembership
 
 
 def initialize_catalogue():
-    clinic, _ = Clinic.objects.get_or_create(email="clinic@petcare.example", defaults={
-        "name": "Pet Care Center", "timezone": "Asia/Almaty", "city": "Almaty",
-        "address": "11 Demo Street", "phone": "+77000000000",
-        "opening_hours": {d: [["09:00", "18:00"]] for d in ("mon", "tue", "wed", "thu", "fri")},
-    })
+    clinic = Clinic.objects.filter(memberships__user__email="admin@petcare.example",
+                                   memberships__role=ClinicMembership.Role.ADMIN).order_by("pk").first()
+    if clinic is None:
+        clinic, _ = Clinic.objects.get_or_create(email="clinic@petcare.example", defaults={
+            "name": "Pet Care Center", "timezone": "Asia/Almaty", "city": "Almaty",
+            "address": "11 Demo Street", "phone": "+77000000000",
+            "opening_hours": {d: [["09:00", "18:00"]] for d in ("mon", "tue", "wed", "thu", "fri")},
+        })
     services = {}
     for name, minutes, description in [
         ("Wellness exam", 30, "A full health check and time to ask your questions."),

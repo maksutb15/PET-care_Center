@@ -22,6 +22,7 @@ import {
   useApp,
 } from './ui'
 import { PetEditor } from './Owner'
+import { petChoices } from './petChoices'
 
 function initialDraft(options, pets, clinic, today, catalogue) {
   const opts = options || {}
@@ -55,7 +56,7 @@ function weekOf(date) {
   const day = new Date(date + 'T12:00:00Z').getUTCDay()
   return shiftDay(date, -((day + 6) % 7))
 }
-function Summary({ data, pet, service, transport }) {
+function Summary({ data, pet, petDetail, service, transport }) {
   const { tr, formatDay, clock, weightLabel } = usePreferences()
   return (
     <Card className="summary">
@@ -64,7 +65,7 @@ function Summary({ data, pet, service, transport }) {
         <Icon id="5c29a" />
         <div className="tight">
           <h2>{pet.name}</h2>
-          <small>{[pet.breed, weightLabel(pet.weight_kg)].filter(Boolean).join(' · ')}</small>
+          <small>{[petDetail, weightLabel(pet.weight_kg)].filter(Boolean).join(' · ')}</small>
         </div>
       </div>
       <hr />
@@ -102,8 +103,9 @@ export function Booking({ transport }) {
   const petsList = pets.filter((p) => !p.archived),
     pet = petsList.find((p) => p.id === data.petId),
     service = catalogue.find((s) => s.id === data.serviceId)
-  const [week, setWeek] = useState(() => weekOf(data.date)),
-    [error, setError] = useState(''),
+  const choices = petChoices(petsList, tr, formatDay)
+  const week = weekOf(data.date)
+  const [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [adding, setAdding] = useState(false)
   useEffect(() => {
@@ -148,6 +150,7 @@ export function Booking({ transport }) {
     return () => controller.abort()
   }, [clinic.id, service?.id, data.date, transport, reload])
   function pickDay(date) {
+    if (date === data.date) return
     setSlots(null)
     update({ date, time: '', startsAt: '' })
   }
@@ -316,7 +319,7 @@ export function Booking({ transport }) {
                 >
                   {petsList.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {[p.name, p.breed].filter(Boolean).join(' · ')}
+                      {choices.get(p.id).label}
                     </option>
                   ))}
                 </select>
@@ -340,14 +343,13 @@ export function Booking({ transport }) {
             </div>
             <hr />
             <div className="between">
-              <h2>{formatDay(week, { month: 'long', year: 'numeric' })}</h2>
+              <h2>{formatDay(data.date, { month: 'long', year: 'numeric' })}</h2>
               <div className="row">
                 {week > weekOf(today) && (
                   <button
                     className="link"
                     onClick={() => {
                       const d = shiftDay(week, -7)
-                      setWeek(d)
                       pickDay(d < today ? today : d)
                     }}
                   >
@@ -356,11 +358,7 @@ export function Booking({ transport }) {
                 )}
                 <button
                   className="quiet-link"
-                  onClick={() => {
-                    const d = shiftDay(week, 7)
-                    setWeek(d)
-                    pickDay(d)
-                  }}
+                  onClick={() => pickDay(shiftDay(week, 7))}
                 >
                   {tr('Next available week')}
                 </button>
@@ -455,6 +453,7 @@ export function Booking({ transport }) {
         <Summary
           data={data}
           pet={pet}
+          petDetail={choices.get(pet.id).detail}
           service={service}
           transport={transport}
         />
@@ -464,7 +463,7 @@ export function Booking({ transport }) {
 }
 export function Status({ visit: v }) {
   const { tr, formatDay, clock } = usePreferences()
-  const { petFor, go, book, mutate, refresh } = useApp(),
+  const { pets, petFor, go, book, mutate, refresh } = useApp(),
     [cancel, setCancel] = useState(false),
     [err, setErr] = useState('')
   useVisitUpdates(v?.id, v?.transport?.id, refresh)
@@ -532,7 +531,7 @@ export function Status({ visit: v }) {
       <div className="halves">
         <Card>
           <h2>{tr('Appointment')}</h2>
-          <Detail label={tr('Pet')}>{pet?.name}</Detail>
+          <Detail label={tr('Pet')}>{petChoices(pets, tr, formatDay).get(v.petId)?.label || pet?.name || v.petName}</Detail>
           <Detail label={tr('Service')}>{tr(v.service)}</Detail>
           <Detail label={tr('Clinic')}>Pet Care Center</Detail>
           <Detail label={tr('Date & time')}>

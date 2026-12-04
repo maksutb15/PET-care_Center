@@ -6,12 +6,13 @@ import { money } from './Payment'
 import CardPay from './CardPay'
 import PharmacyInventory from './PharmacyInventory'
 import PharmacyPayments from './PharmacyPayments'
+import { petChoices } from './petChoices'
 
 const steps = { pending: ['confirm','Confirm order'], confirmed: ['ready','Ready for pickup'], ready: ['pickup','Confirm collection'] }
 
 export default function Pharmacy() {
   const { clinic, pets, visits, user } = useApp()
-  const { tr, language } = usePreferences()
+  const { tr, language, formatDay } = usePreferences()
   const staff = user.role === 'staff'
   const admin = user.apiRole === 'admin'
   const [data,setData] = useState(null)
@@ -63,7 +64,8 @@ export default function Pharmacy() {
   const missingRx = selected.some(p => p.requires_prescription && !rx.some(r =>
     r.product === p.id && r.pet === pet && new Date(r.expires_at).getTime() > Date.now()
   ))
-  const petOptions = pets.map(p => <option key={p.id} value={p.id}>{p.name}</option>)
+  const choices = petChoices(pets, tr, formatDay)
+  const petOptions = pets.map(p => <option key={p.id} value={p.id}>{choices.get(p.id).label}</option>)
   const tabNames = ['Products','Orders','Prescriptions','Payments',...(admin?['Inventory']:[])]
   function order() {
     run(async () => {

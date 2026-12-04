@@ -1,7 +1,9 @@
 import PetPhoto from './PetPhoto'
+import { petChoices } from './petChoices'
 import React, { useState } from 'react'
 import { usePreferences } from './Preferences'
 import { request } from './api'
+import { visitTiming } from './data'
 import {
   Badge,
   Button,
@@ -12,15 +14,14 @@ import {
   Icon,
   Modal,
   Title,
-  isActive,
   tripLabel,
   useApp,
 } from './ui'
 
 export function Overview() {
   const { tr, formatDay, clock, ageLabel } = usePreferences()
-  const { go, book, user, visits, pets, petFor, today } = useApp()
-  const next = visits.find((v) => isActive(v) && v.date >= today),
+  const { go, book, user, visits, pets, petFor } = useApp()
+  const next = visits.find((v) => visitTiming(v) === 'Upcoming'),
     pet = petFor(next) || pets[0]
   return (
     <>
@@ -431,6 +432,7 @@ export function PetPage({ id }) {
   const { tr, formatDay, ageLabel, weightLabel } = usePreferences()
   const { pets, visits, user, book, go } = useApp(),
     list = pets.filter((p) => !p.archived)
+  const choices = petChoices(list, tr, formatDay)
   const pet = id ? list.find((p) => p.id === id) : list[0],
     [editing, setEditing] = useState('')
   return (
@@ -448,7 +450,7 @@ export function PetPage({ id }) {
             >
               {list.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name}
+                  {choices.get(p.id).label}
                 </option>
               ))}
             </select>
@@ -525,7 +527,7 @@ export function PetPage({ id }) {
                     })}
                   </small>
                   <strong>{tr(v.service)}</strong>
-                  <Badge>{isActive(v) ? tr('Upcoming') : tr(v.status)}</Badge>
+                  <Badge>{tr(visitTiming(v))}</Badge>
                 </button>
               ))}
             {!visits.some((v) => v.petId === pet.id) && <p>{tr('No visits yet.')}</p>}

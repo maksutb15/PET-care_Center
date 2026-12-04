@@ -14,6 +14,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 from pathlib import Path
 import os
+from .mail import delivery_mode, smtp_mailer
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -197,8 +198,9 @@ STORAGES = {
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-# Emails in development are printed to the console.
+PETCARE_EMAIL_MODE = delivery_mode(os.environ)
 PETCARE_LOCAL_MAIL = False
+PETCARE_MAILPIT_INBOX = False
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
 PETCARE_FROM_EMAIL = os.environ.get("PETCARE_FROM_EMAIL", "")
 MAILERS = {
@@ -206,6 +208,8 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+if PETCARE_EMAIL_MODE == "smtp":
+    MAILERS = {"default": smtp_mailer(os.environ)}
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"

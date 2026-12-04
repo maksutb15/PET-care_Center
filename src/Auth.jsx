@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import EmailCodeForm from './EmailCodeForm'
+import { BackupResetForm } from './BackupCode'
 import { PreferenceControls, usePreferences } from './Preferences'
 import { authenticate, demoEmail, demoEnabled } from './api'
 import {
@@ -15,6 +16,7 @@ import {
 export default function Auth({ register = false, recovery = false, clinic = false, driver = false }) {
   const { tr } = usePreferences()
   const { login, go } = useApp()
+  const [useBackup, setUseBackup] = useState(false)
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   async function submit(event) {
@@ -58,7 +60,11 @@ export default function Auth({ register = false, recovery = false, clinic = fals
       </section>
       <section className="auth-panel">
         <PreferenceControls />
-        {register || recovery ? <EmailCodeForm register={register} teamRole={clinic ? 'clinic_staff' : driver ? 'clinic_transport' : null} tr={tr} /> : <form className="auth-form" onSubmit={submit}>
+        {register || recovery ? (recovery && useBackup ? <BackupResetForm onBack={() => setUseBackup(false)}/> : <>
+          <EmailCodeForm register={register} teamRole={clinic ? 'clinic_staff' : driver ? 'clinic_transport' : null} tr={tr} />
+          {recovery && <Button onClick={() => setUseBackup(true)}>{tr('Use a backup code')}</Button>}
+          {register && <small>{tr('After signing in, you can save a password recovery code in My account.')}</small>}
+        </>) : <form className="auth-form" onSubmit={submit}>
           <div className="workspace-choice" role="group" aria-label="Account type">
             <Button aria-pressed={!clinic && !driver} onClick={() => go('/login')}>{tr('Pet owner')}</Button>
             <Button aria-pressed={clinic} onClick={() => go('/clinic/login')}>{tr('Clinic employee')}</Button>
