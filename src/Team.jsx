@@ -1,6 +1,8 @@
 import { PreferenceControls, usePreferences } from './Preferences'
 import React, { useState } from 'react'
 import EmailCodeForm from './EmailCodeForm'
+import ClinicSettings from './ClinicSettings'
+import PetPhoto from './PetPhoto'
 import { account, authenticate, request } from './api'
 import { Badge, Brand, Button, Card, ErrorText, Field, Title, useApp } from './ui'
 
@@ -8,7 +10,7 @@ export const roleLabels = { clinic_admin: 'Clinic administrator', clinic_staff: 
 
 export function Team() {
   const { tr } = usePreferences()
-  const { clinic, members, mutate, user } = useApp()
+  const { clinic, members, invitations, mutate, user } = useApp()
   const [invitation, setInvitation] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -17,7 +19,7 @@ export function Team() {
     const values = new FormData(e.currentTarget)
     setBusy(true); setError(''); setInvitation(null)
     try {
-      setInvitation(await request('invitations/', { method: 'POST', body: { clinic: clinic.id, email: values.get('email').trim(), role: values.get('role') } }))
+      setInvitation(await mutate(() => request('invitations/', { method: 'POST', body: { clinic: clinic.id, email: values.get('email').trim(), role: values.get('role') } })))
     } catch (e) { setError(e.message) }
     finally { setBusy(false) }
   }
@@ -43,6 +45,10 @@ export function Team() {
     <Card><h2>{tr('Team members')}</h2><p>{tr('Review the email and role before activating a team member. New requests appear here with inactive access.')}</p><div className="table-wrap"><table><thead><tr><th>{tr("Email")}</th><th>{tr("Role")}</th><th>{tr("Access")}</th></tr></thead><tbody>
       {members.map(m => <tr key={m.id}><td>{m.user_email}{m.user === user.id ? ' (you)' : ''}</td><td><select aria-label={`Role for ${m.user_email}`} value={m.role} disabled={busy || m.user === user.id} onChange={e => change(m, { role: e.target.value })}>{Object.entries(roleLabels).map(([v, label]) => <option key={v} value={v}>{tr(label)}</option>)}</select></td><td><Button disabled={busy || m.user === user.id} onClick={() => change(m, { is_active: !m.is_active })}>{tr(m.is_active ? 'Deactivate access' : 'Activate access')}</Button></td></tr>)}
     </tbody></table></div></Card>
+    <Card><h2>{tr('Invitation history')}</h2>{invitations.length === 0 ? <p>{tr('No invitations yet.')}</p> : <div className="table-wrap"><table>
+      <thead><tr>{['Email','Role','Status','Expires'].map(label=><th key={label}>{tr(label)}</th>)}</tr></thead>
+      <tbody>{invitations.map(row=><tr key={row.id}><td>{row.email}</td><td>{tr(roleLabels[row.role])}</td><td>{tr(row.accepted_at?'Accepted':Date.parse(row.expires_at)<Date.now()?'Expired':'Pending')}</td><td>{new Date(row.expires_at).toLocaleDateString(document.documentElement.lang)}</td></tr>)}</tbody>
+    </table></div>}</Card>
   </>
 }
 
@@ -78,8 +84,10 @@ export function Join() {
 }
 
 export function Profile() {
-  const { tr } = usePreferences()
+  const { tr, setLanguage } = usePreferences()
   const { user, clinic, mutate } = useApp()
+  const [portrait, setPortrait] = useState(user.portrait)
+  const [processingPhoto, setProcessingPhoto] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
@@ -87,24 +95,30 @@ export function Profile() {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
     const body = Object.fromEntries(fields.map(k => [k, data.get(k).trim()]))
+    if (portrait !== user.portrait) body.portrait = portrait
     setBusy(true); setError(''); setSaved('')
-    try { await mutate(() => request(path, { method: 'PATCH', body })); setSaved('Changes saved.') }
+    try {
+      new Intl.DateTimeFormat('en', {timeZone:body.timezone})
+      await mutate(() => request(path, { method: 'PATCH', body }))
+      setLanguage(body.preferred_language === 'kz' ? 'kk' : body.preferred_language)
+      setSaved('Changes saved.')
+    }
     catch (e) { setError(e.message) }
     finally { setBusy(false) }
   }
   return <><Title sub={tr("Your personal account and clinic details.")}>{tr("My account")}</Title><div className="halves">
     <Card><h2>{user.name}</h2><Badge>{tr(user.apiRole === 'admin' ? 'Clinic administrator' : user.role === 'driver' ? 'Driver' : user.role === 'staff' ? 'Clinic employee' : 'Pet owner')}</Badge><p>{user.email}</p>
-      <form className="stack" onSubmit={e => save(e, 'auth/me/', ['first_name', 'last_name'])}>
+      <form className="stack" onSubmit={e => save(e, 'auth/me/', ['first_name', 'last_name', 'preferred_language', 'timezone'])}>
+        <PetPhoto label="Profile photo" value={portrait || user.avatar} onChange={setPortrait} onBusy={setProcessingPhoto} onError={setError}/>
         <Field label={tr("First name")} name="first_name" defaultValue={user.firstName} required maxLength="100" />
         <Field label={tr("Last name")} name="last_name" defaultValue={user.lastName} maxLength="150" />
-        <Button disabled={busy} type="submit" tone="primary">{tr("Save profile")}</Button>
+        <Field label={tr('Preferred language')}><select name="preferred_language" defaultValue={user.preferredLanguage}>
+          <option value="en">English</option><option value="ru">Русский</option><option value="kz">Қазақша</option>
+        </select></Field>
+        <Field label={tr('Time zone')} name="timezone" defaultValue={user.timezone} maxLength={100} required/>
+        <Button disabled={busy || processingPhoto} type="submit" tone="primary">{tr("Save profile")}</Button>
       </form>
     </Card>
-    <Card><h2>{clinic.name}</h2>{user.apiRole === 'admin' ? <form className="stack" onSubmit={e => save(e, `clinics/${clinic.id}/`, ['name', 'address', 'phone'])}>
-      <Field label={tr("Clinic name")} name="name" defaultValue={clinic.name} required maxLength="200" />
-      <Field label={tr("Clinic address")} name="address" defaultValue={clinic.address} required maxLength="255" />
-      <Field label={tr("Clinic phone")} name="phone" defaultValue={clinic.phone} maxLength="30" />
-      <Button disabled={busy} type="submit" tone="primary">{tr("Save clinic details")}</Button>
-    </form> : <><p>{clinic.address}</p><p>{clinic.phone}</p></>}</Card>
+    {user.apiRole === 'admin' ? <ClinicSettings key={clinic.id}/> : <Card><h2>{clinic.name}</h2><p>{clinic.address}</p><p>{clinic.phone}</p><p>{clinic.email}</p></Card>}
     </div><ErrorText message={error} />{saved && <p role="status">{tr(saved)}</p>}</>
 }

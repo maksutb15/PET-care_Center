@@ -7,6 +7,7 @@ from django.core.exceptions import ImproperlyConfigured
 from .settings import *  # noqa: F403
 
 DEBUG = False
+HALYK_DEFAULT_MODE = 'test'
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 ALLOWED_HOSTS = [os.environ["RENDER_EXTERNAL_HOSTNAME"]]
 CORS_ALLOWED_ORIGINS = [os.environ["FRONTEND_ORIGIN"]]

@@ -39,6 +39,17 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
             raise PermissionDenied('You cannot access this payment.')
         return item
 
+    @extend_schema(request=None, responses=PaymentSerializer)
+    @action(detail=True, methods=['post'], url_path='halyk-sync')
+    def halyk_sync(self, request, pk=None):
+        from .halyk_views import sync_attempt
+        item = self.get_object()
+        if item.provider != 'halyk' or item.method != 'online':
+            raise ValidationError('This payment has no Halyk invoice.')
+        sync_attempt(item.provider_reference)
+        item.refresh_from_db()
+        return Response(self.get_serializer(item).data)
+
     def create(self, request):
         serializer = PaymentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

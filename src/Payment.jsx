@@ -9,7 +9,7 @@ const names = { pending_on_site: 'Awaiting payment at clinic', paid_on_site: 'Pa
 
 export default function Payment({ visit }) {
   const { tr } = usePreferences()
-  const { user, mutate } = useApp()
+  const { user, clinic, mutate } = useApp()
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -27,7 +27,8 @@ export default function Payment({ visit }) {
     else if (!hasCharge) statusLabel = 'No payment due'
   }
   return <div className="payment-summary">
-    {user.role === 'owner' && visit.status !== 'Cancelled' && Number(visit.price)>0 && (payable || (visit.paymentStatus === 'pending' && visit.paymentProvider === 'stripe')) && <CardPay target={{appointment:Number(visit.id)}} pending={visit.paymentStatus==='pending'} />}
+    {user.role === 'owner' && !hasCharge && visit.status !== 'Cancelled' && visit.paymentStatus === 'pending_on_site' && clinic.halyk_mode === 'test' && <CardPay freeDemo target={{appointment:Number(visit.id)}}/>}
+    {user.role === 'owner' && visit.status !== 'Cancelled' && Number(visit.price)>0 && (payable || (visit.paymentStatus === 'pending' && ['stripe','halyk'].includes(visit.paymentProvider))) && <CardPay provider={visit.paymentProvider} target={{appointment:Number(visit.id)}} pending={visit.paymentStatus==='pending'} />}
     <Detail label={tr("Visit total")}>{money(visit.price)}</Detail>
     <Detail label={tr("Payment")}>{tr(statusLabel)}</Detail>
     {user.role === 'owner' && payable && <small>{tr("Clinic staff can also record an on-site payment.")}</small>}

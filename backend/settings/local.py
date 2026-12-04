@@ -2,6 +2,8 @@
 from .settings import *  # noqa: F403
 
 DEBUG = True
+HALYK_DEFAULT_MODE = 'test'
+PETCARE_LOCAL_MAIL = True
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}

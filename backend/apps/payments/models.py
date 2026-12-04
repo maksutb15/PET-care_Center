@@ -45,6 +45,24 @@ class Payment(models.Model):
         ]
 
 
+class HalykAttempt(models.Model):
+    reference = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    invoice = models.CharField(max_length=15, unique=True)
+    suffix = models.CharField(max_length=6, unique=True)
+    mode = models.CharField(max_length=4)
+    appointment = models.ForeignKey('booking.Appointment', null=True, blank=True, on_delete=models.PROTECT)
+    order = models.ForeignKey('pharmacy.Order', null=True, blank=True, on_delete=models.PROTECT)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    status = models.CharField(max_length=12, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=(Q(appointment__isnull=False, order__isnull=True)
+                | Q(appointment__isnull=True, order__isnull=False)), name='halyk_attempt_one_target'),
+        ]
+
+
 class Refund(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

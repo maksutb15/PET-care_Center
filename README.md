@@ -4,6 +4,8 @@ The working React frontend and Django API are included in this repository. See [
 
 ## Hosted configuration
 
+With email delivery enabled, registration and password recovery use six-digit codes. Codes expire after ten minutes, allow five attempts and can be reissued after one minute. Set `BREVO_API_KEY` and the verified sender `PETCARE_FROM_EMAIL` in Render. Development settings print the email in the Django console. A successful password reset revokes the previous API token. Without a configured sender, hosted registration remains available and the recovery screen directs users to the clinic administrator.
+
 The [hosted frontend](https://pet-care-center-group11.vercel.app/login) is a Vite build on Vercel. Set `VITE_API_BASE_URL` in the Vercel production environment to the deployed Django origin followed by `/api`, then rebuild. The visit tracker opens its secure WebSocket on the same API host.
 
 `render.yaml` defines a free Docker web service and a private Key Value instance in Frankfurt. Supply the Supabase PostgreSQL **session pooler** connection URL (port 5432) as the Render secret `DATABASE_URL`. Set `FRONTEND_ORIGIN` to the exact HTTPS frontend origin. Django uses TLS and stores application tables in the `petcare` schema.
@@ -22,7 +24,27 @@ The main idea is to provide a convenient way for pet owners to book veterinary s
 
 ## Card payments
 
-Owners open a priced appointment or a pharmacy order and choose **Pay by card**. The Django API calculates the amount in KZT and opens Stripe Checkout. The card number and CVC are entered on the hosted checkout page. Returning to the app leaves the payment pending until the API verifies the amount, currency and payment reference with Stripe.
+### Halyk ePay
+
+An owner opens an unpaid visit or pharmacy order and selects **Try Halyk ePay (test)** in the sandbox or **Pay with Halyk ePay** for a live payment. Django calculates the amount in KZT. The owner enters card details on the Halyk payment page and returns to Pet Care Center. The API verifies the invoice, amount, currency and transaction details directly with Halyk before updating the receipt. A pending receipt has a **Check payment status** button. [Halyk payment page](https://epayment.kz/ru/docs-new/platezhnaya-stranica)
+
+For a classroom demo, open an unpaid visit with a zero-priced service and select **Test Halyk with 100 ₸**. For a priced visit or pharmacy order, the sandbox uses the actual invoice amount. Use a card from the bank’s test list. The owner can reopen the receipt under **Pharmacy → Payments → Halyk ePay**, where each attempt shows its amount, date, mode and status. Sandbox attempts are recorded separately from the clinic’s accounts. Only a verified live charge settles the bill. [Halyk sandbox and test cards](https://epayment.kz/ru/docs-new/test-credentials)
+
+Set the following in the Django backend environment (Render for the hosted app), then redeploy the backend.
+
+| Setting | Value and purpose |
+| --- | --- |
+| `HALYK_MODE` | `test` for the bank sandbox or `live` for the clinic’s merchant terminal. |
+| `HALYK_CLINIC_ID` | In live mode, set this to the ID of the clinic that owns the merchant contract. Its terminal can accept payments only for that clinic. |
+| `HALYK_CLIENT_ID`, `HALYK_CLIENT_SECRET`, `HALYK_TERMINAL_ID` | In test mode, leave all three unset to use the bank’s published sandbox configuration, or supply a complete set of sandbox credentials. In live mode, set all three to the clinic’s bank-issued values. Keep the secret on the backend. |
+| `FRONTEND_ORIGIN` | The public frontend origin for the return from Halyk, e.g. `https://pet-care-center-group11.vercel.app`. The public API must also be reachable over HTTPS for Halyk’s payment notification. |
+| `HALYK_CAPTURE_AUTH` | Optional. Set to `true` only if the clinic wants the backend to capture the full amount of a live authorized transaction. By default a live authorization awaits capture. The sandbox attempts full capture automatically. |
+
+To accept real money, the clinic’s authorized representative completes merchant onboarding with Halyk and obtains production credentials for its terminal. The clinic initiates a refund through Halyk. **Pharmacy → Payments → Check Halyk status** reconciles a verified full refund with the clinic ledger. Partial refunds require manual reconciliation. [Halyk merchant onboarding](https://halykbank.kz/business/payment/epay) · [Halyk integration guide](https://epayment.kz/ru/quick-start)
+
+### Stripe Checkout and on-site collection
+
+Clinics with a configured Stripe merchant account can also offer **Pay by card** on priced visits and pharmacy orders. The owner enters the card details on Stripe Checkout. The backend verifies the amount, currency and payment reference before updating the payment.
 
 To enable checkout for a clinic with a Stripe merchant account, set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in the Render backend environment. In the same Stripe environment, register `https://pet-care-group11-api.onrender.com/api/payments/webhook/stripe/` for `checkout.session.completed`, `refund.created`, `refund.updated` and `refund.failed`. Set `FRONTEND_ORIGIN` to the public site origin and redeploy the backend. Use test-mode credentials for a classroom demonstration. In **Services**, the clinic administrator sets the price before an owner books. Existing bookings retain their original price. On-site collection remains available when the merchant integration is unconfigured.
 

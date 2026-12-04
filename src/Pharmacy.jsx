@@ -1,62 +1,160 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { list, request } from './api'
 import { usePreferences } from './Preferences'
-import { Button, Badge, Card, Detail, ErrorText, Field, Title, useApp } from './ui'
+import { Badge, Button, Card, Detail, ErrorText, Field, Title, useApp } from './ui'
 import { money } from './Payment'
-import CardPay, { HalykDemo } from './CardPay'
+import CardPay from './CardPay'
+import PharmacyInventory from './PharmacyInventory'
+import PharmacyPayments from './PharmacyPayments'
 
 const steps = { pending: ['confirm','Confirm order'], confirmed: ['ready','Ready for pickup'], ready: ['pickup','Confirm collection'] }
 
 export default function Pharmacy() {
-  const { clinic, pets, user } = useApp()
-  const { tr } = usePreferences()
-  const staff = user.role === 'staff', admin = user.apiRole === 'admin'
-  const [data, setData] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false)
-  const [tab, setTab] = useState(() => ({ orders: 'Orders', payments: 'Payments' })[new URLSearchParams(location.search).get('tab')] || 'Products'), [cart, setCart] = useState({}), [pet, setPet] = useState('')
+  const { clinic, pets, visits, user } = useApp()
+  const { tr, language } = usePreferences()
+  const staff = user.role === 'staff'
+  const admin = user.apiRole === 'admin'
+  const [data,setData] = useState(null)
+  const [error,setError] = useState('')
+  const [busy,setBusy] = useState(false)
+  const [tab,setTab] = useState(() => ({orders:'Orders', payments:'Payments'})[new URLSearchParams(location.search).get('tab')] || 'Products')
+  const [cart,setCart] = useState({})
+  const [pet,setPet] = useState('')
+  const [visit,setVisit] = useState('')
+  const readVersion = useRef(0)
+
   const reload = useCallback(async () => {
+    const version = ++readVersion.current
     const [products, orders, rx, payments, categories, stock] = await Promise.all([
       list('products/?clinic='+clinic.id), list('orders/'), list('prescriptions/'), list('payments/'), list('product-categories/'), admin ? list('stock/') : []
     ])
-    setData({ products, orders: orders.filter(x=>x.clinic===clinic.id), rx:rx.filter(x=>x.clinic===clinic.id), payments, categories:categories.filter(x=>x.clinic===clinic.id), stock })
-  }, [clinic.id, admin])
-  useEffect(()=>{reload().catch(e=>setError(e.message))},[reload])
-  async function act(fn) {
-    setBusy(true); setError('')
-    try { await fn(); await reload() } catch(e) { setError(e.message) } finally { setBusy(false) }
+    if (readVersion.current !== version) return
+    setData({
+      products:products.map(p => ({...p, quantity:p.quantity ?? 0})),
+      orders:orders.filter(o => o.clinic===clinic.id), rx:rx.filter(r => r.clinic===clinic.id),
+      payments, categories:categories.filter(c => c.clinic===clinic.id), stock,
+    })
+  }, [clinic.id,admin])
+  useEffect(() => {reload().catch(e => setError(e.message))}, [reload])
+  useEffect(() => {
+    if (busy || !['Payments','Orders','Prescriptions'].includes(tab)) return
+    const sync = () => { if (!document.hidden) reload().catch(err => setError(err.message)) }
+    window.addEventListener('focus', sync)
+    const timer = window.setInterval(sync, 20000)
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', sync) }
+  }, [busy,tab,reload])
+  async function run(operation) {
+    setBusy(true)
+    setError('')
+    try {
+      await operation?.()
+      await reload()
+    } catch (err) {setError(err.message)} finally {setBusy(false)}
   }
-  const send=(path,body,method='POST')=>request(path,{method,body})
-  function form(fn) { return e=>{e.preventDefault(); const form=e.currentTarget; const values=Object.fromEntries(new FormData(form)); act(async()=>{await fn(values); form.reset()})} }
-  const tabs=['Products','Orders','Prescriptions','Payments',...(admin?['Inventory']:[])]
-  if(!data) return <Card><Title>{tr('Pharmacy')}</Title><ErrorText message={error}/><Button onClick={()=>act(reload)}>{tr('Refresh')}</Button></Card>
-  const { products, orders, rx, payments, categories, stock } = data
-  const selection = products.filter(p=>Number(cart[p.id])>0)
-  const options=products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)
-  const petOptions=pets.map(p=><option key={p.id} value={p.id}>{p.name}</option>)
-  return <><Title sub={clinic.name}>{tr('Pharmacy')}</Title><div className="row filters">{tabs.map(t=><Button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{tr(t)}</Button>)}<Button disabled={busy} onClick={()=>act(reload)}>{tr('Refresh')}</Button></div>
-    <ErrorText message={error}/><fieldset disabled={busy} className="shop-panel">
-    {tab==='Products' && <><div className="service-grid">{products.filter(p=>p.is_active).map(p=><Card key={p.id}><h2>{p.name}</h2><p>{p.description}</p><Detail label={tr('Price')}>{money(p.price)}</Detail><Detail label={tr('In stock')}>{p.quantity}</Detail>{p.requires_prescription&&<Badge>{tr('Prescription required')}</Badge>}{!staff&&<Field label={tr('Quantity')} type="number" min="0" max={p.quantity} step="1" value={cart[p.id]??0} onChange={e=>setCart({...cart,[p.id]:e.target.value})}/>}</Card>)}</div>
-    {!products.some(p=>p.is_active)&&<Card>{tr('No products in the catalogue yet.')}</Card>}
-    {!staff&&selection.length>0&&<Card><h2>{tr('Order for clinic pickup')}</h2><Field label={tr('Pet')}><select value={pet} onChange={e=>setPet(e.target.value)}><option value="">—</option>{petOptions}</select></Field><Detail label={tr('Total')}>{money(selection.reduce((s,p)=>s+Number(cart[p.id])*Number(p.price),0))}</Detail><Button tone="primary" onClick={()=>act(async()=>{await send('orders/',{clinic:clinic.id,...(pet?{pet}:{}),items:selection.map(p=>({product:p.id,quantity:Number(cart[p.id])}))});setCart({});setTab('Orders')})}>{tr('Place order')}</Button></Card>}</>}
-    {tab==='Orders'&&<>{!orders.length&&<Card>{tr('No orders yet.')}</Card>}{orders.map(o=>{
-      const pay=payments.find(p=>p.order===o.id), step=steps[o.status]
-      return <Card key={o.id}><h2>{o.items.map(i=>i.product_name+' × '+i.quantity).join(', ')}</h2><Badge>{tr(o.status)}</Badge><Detail label={tr('Total')}>{money(o.total_amount)}</Detail>
-      {staff&&step&&<Button onClick={()=>act(()=>send('orders/'+o.id+'/'+step[0]+'/'))}>{tr(step[1])}</Button>}
-      {['pending','confirmed','ready'].includes(o.status)&&<Button onClick={()=>act(()=>send('orders/'+o.id+'/cancel/'))}>{tr('Cancel order')}</Button>}
-      {!staff && o.status!=='cancelled' && Number(o.total_amount)>0 && (!pay || (pay.status === 'pending' && (pay.method === 'on_site' || pay.provider === 'stripe'))) && <CardPay target={{order:o.id}} pending={pay?.provider === 'stripe' && pay.method === 'online'} onPaid={reload} />}
-      {pay&&<Detail label={tr('Payment')}>{tr(pay.status)}</Detail>}
-      {!staff&&!pay&&o.status!=='cancelled'&&<Button onClick={()=>act(()=>request('payments/',{method:'POST',extraHeaders:{'Idempotency-Key':'order-'+o.id},body:{order:o.id,method:'on_site'}}))}>{tr('Pay at the clinic')}</Button>}</Card>})}</>}
-    {tab==='Prescriptions'&&<>{staff&&<Card><h2>{tr('Issue prescription')}</h2><form className="stack" onSubmit={form(v=>send('prescriptions/',{clinic:clinic.id,pet:v.pet,product:Number(v.product),note:v.note,expires_at:new Date(v.expiry).toISOString()}))}>
-      <Field label={tr('Pet')}><select name="pet" required>{petOptions}</select></Field><Field label={tr('Product')}><select name="product" required>{options}</select></Field><Field label={tr('Notes')} name="note"/><Field label={tr('Expires')} name="expiry" type="datetime-local" required/><Button type="submit">{tr('Issue prescription')}</Button></form></Card>}
-      {!rx.length&&<Card>{tr('No prescriptions yet.')}</Card>}{rx.map(r=><Card key={r.id}><h2>{products.find(p=>p.id===r.product)?.name||tr('Prescription')}</h2><Detail label={tr('Pet')}>{pets.find(p=>p.id===r.pet)?.name||'—'}</Detail><p>{r.note}</p><small>{tr('Expires')} · {new Date(r.expires_at).toLocaleDateString()}</small></Card>)}</>}
-    {tab==='Payments'&&<>{!staff && !clinic.card_checkout_enabled && <Card><HalykDemo/></Card>}{!payments.length&&<Card>{tr('No payments yet.')}</Card>}{payments.map(p=><Card key={p.id}><h2>{money(p.amount)}</h2><Detail label={tr('Status')}>{tr(p.status)}</Detail><small>{p.order?tr('Order'):tr('Appointment')} · {p.order||p.appointment}</small>
-      {staff&&p.method==='on_site'&&p.status==='pending'&&<Button onClick={()=>act(()=>send('payments/'+p.id+'/mark-paid/'))}>{tr('Confirm payment received')}</Button>}
-      {admin&&p.status==='paid'&&!p.refunds.some(r=>r.status==='pending')&&<form className="row" onSubmit={form(v=>request('payments/'+p.id+'/refund/', {
-        method:'POST', extraHeaders:{'Idempotency-Key':'refund-'+p.id+'-'+p.refunds.length+'-'+Number(v.amount).toFixed(2)},body:{amount:v.amount}
-      }))}><Field name="amount" label={tr('Refund amount')} type="number" min=".01" step=".01" max={(Number(p.amount) - p.refunds.filter(r=>r.status==='succeeded').reduce((total,r)=>total+Number(r.amount),0)).toFixed(2)} required/><Button type="submit">{tr('Record refund')}</Button></form>}
-      {p.refunds.map(r=><div key={r.id}><small>{tr('Refund')} · {money(r.amount)} · {tr(r.status || 'succeeded')}</small>
-        {admin && r.status === 'pending' && <Button onClick={()=>act(()=>send('payments/'+p.id+'/refunds/'+r.id+'/sync/'))}>{tr('Check refund status')}</Button>}</div>)}</Card>)}</>}
-    {tab==='Inventory'&&admin&&<div className="halves"><Card><h2>{tr('Add category')}</h2><form className="stack" onSubmit={form(v=>send('product-categories/',{clinic:clinic.id,name:v.name}))}><Field name="name" label={tr('Name')} required/><Button type="submit">{tr('Add category')}</Button></form></Card>
-      <Card><h2>{tr('Add product')}</h2><form className="stack" onSubmit={form(v=>send('products/',{clinic:clinic.id,name:v.name,sku:v.sku,price:v.price,description:v.description,category:v.category||null,requires_prescription:v.rx==='on'}))}><Field name="name" label={tr('Name')} required/><Field name="sku" label="SKU" required/><Field name="price" label={tr('Price')} type="number" min="0" step=".01" required/><Field name="description" label={tr('Description')}/><Field label={tr('Category')}><select name="category"><option value="">—</option>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></Field><label><input type="checkbox" name="rx"/> {tr('Prescription required')}</label><Button type="submit">{tr('Add product')}</Button></form></Card>
-      {products.map(p=><Card key={p.id}><h2>{p.name}</h2><form className="stack" onSubmit={form(v=>{const row=stock.find(s=>s.product===p.id);return send(row?'stock/'+row.id+'/':'stock/',{product:p.id,quantity:Number(v.quantity)},row?'PATCH':'POST')})}><Field name="quantity" label={tr('In stock')} type="number" min="0" defaultValue={p.quantity} required/><Button type="submit">{tr('Save stock')}</Button></form><form className="stack" onSubmit={form(v=>send('products/'+p.id+'/',{price:v.price,is_active:v.active==='on'},'PATCH'))}><Field name="price" label={tr('Price')} defaultValue={p.price} type="number" min="0" step=".01" required/><label><input name="active" type="checkbox" defaultChecked={p.is_active}/> {tr('Available')}</label><Button type="submit">{tr('Save product')}</Button></form></Card>)}</div>}
-    </fieldset></>
+  const send = (path,body) => request(path,{method:'POST',body})
+  if (!data) return <Card><Title>{tr('Pharmacy')}</Title><ErrorText message={error}/><Button disabled={busy} onClick={()=>run()}>{tr('Refresh')}</Button></Card>
+  const {products,orders,rx,payments,categories,stock} = data
+  const orderIds = new Set(orders.map(o => o.id))
+  const visitIds = new Set(visits.map(v => String(v.id)))
+  const receipts = payments.filter(p => orderIds.has(p.order) || visitIds.has(String(p.appointment)))
+  const activeProducts = products.filter(p => p.is_active)
+  const selected = activeProducts.filter(p => Number(cart[p.id])>0)
+  const invalidQuantity = selected.some(p => !Number.isInteger(Number(cart[p.id])) || Number(cart[p.id])>Math.min(p.quantity,10000))
+  const missingRx = selected.some(p => p.requires_prescription && !rx.some(r =>
+    r.product === p.id && r.pet === pet && new Date(r.expires_at).getTime() > Date.now()
+  ))
+  const petOptions = pets.map(p => <option key={p.id} value={p.id}>{p.name}</option>)
+  const tabNames = ['Products','Orders','Prescriptions','Payments',...(admin?['Inventory']:[])]
+  function order() {
+    run(async () => {
+      await send('orders/', {clinic:clinic.id, ...(pet?{pet}:{}), ...(visit?{appointment:Number(visit)}:{}),
+        items:selected.map(p=>({product:p.id,quantity:Number(cart[p.id])}))})
+      setCart({})
+      setVisit('')
+      setTab('Orders')
+    })
+  }
+  function prescribe(event) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const v = Object.fromEntries(new FormData(form))
+    if (!v.product && !v.note.trim()) {setError('Specify a product or staff-authored note.');return}
+    run(async () => {
+      await send('prescriptions/',{clinic:clinic.id,pet:v.pet,product:v.product?Number(v.product):null,note:v.note.trim(),expires_at:new Date(v.expiry).toISOString()})
+      form.reset()
+    })
+  }
+  return <>
+    <Title sub={clinic.name}>{tr('Pharmacy')}</Title>
+    <nav className="row filters" aria-label={tr('Pharmacy')}>
+      {tabNames.map(name=><Button key={name} aria-pressed={tab===name} onClick={()=>{setTab(name);setError('')}}>{tr(name)}</Button>)}
+      <Button disabled={busy} onClick={()=>run()}>{tr('Refresh')}</Button>
+    </nav>
+    <ErrorText message={error}/>
+    <fieldset disabled={busy} className="shop-panel">
+      {tab==='Products' && <>
+        <div className="service-grid">{activeProducts.map(p => <Card key={p.id}>
+          <h2>{p.name}</h2><p>{p.description}</p>
+          {p.category && <Detail label={tr('Category')}>{categories.find(c=>c.id===p.category)?.name}</Detail>}
+          <Detail label={tr('Price')}>{money(p.price)}</Detail><Detail label={tr('In stock')}>{p.quantity}</Detail>
+          {p.requires_prescription && <Badge>{tr('Prescription required')}</Badge>}
+          {!staff && <Field label={tr('Quantity')} type="number" min="0" max={Math.min(p.quantity,10000)} step="1"
+            disabled={p.quantity===0} value={cart[p.id]??0} onChange={e=>setCart({...cart,[p.id]:e.target.value})}/>}
+        </Card>)}</div>
+        {!activeProducts.length && <Card>{tr('No products in the catalogue yet.')}</Card>}
+        {!staff && selected.length>0 && <Card>
+          <h2>{tr('Order for clinic pickup')}</h2>
+          <Field label={tr('Pet')}><select value={pet} onChange={e=>{setPet(e.target.value);setVisit('')}}><option value="">—</option>{petOptions}</select></Field>
+          <Field label={tr('Appointment (optional)')}><select value={visit} onChange={e=>{
+            const id = e.target.value
+            setVisit(id)
+            if (id) setPet(visits.find(v=>String(v.id)===id).petId)
+          }}><option value="">—</option>{visits.filter(v=>v.status!=='Cancelled' && (!pet || v.petId===pet)).map(v=>
+            <option key={v.id} value={v.id}>{v.petName} · {v.date} · {tr(v.service)}</option>)}</select></Field>
+          <Detail label={tr('Total')}>{money(selected.reduce((total,p)=>total+Math.round(Number(p.price)*100)*Number(cart[p.id]),0)/100)}</Detail>
+          {missingRx && <p role="status">{tr('Select a pet with a valid prescription for each prescription product.')}</p>}
+          {invalidQuantity && <p role="status">{tr('Requested quantity is not available.')}</p>}
+          <Button tone="primary" disabled={missingRx||invalidQuantity} onClick={order}>{tr('Place order')}</Button>
+        </Card>}
+      </>}
+      {tab==='Orders' && <>
+        {!orders.length && <Card>{tr('No orders yet.')}</Card>}
+        {orders.map(o=>{
+          const pay = receipts.find(p=>p.order===o.id)
+          const step = steps[o.status]
+          const pendingOnline = pay?.method==='online' && pay.status==='pending' && ['stripe','halyk'].includes(pay.provider)
+          return <Card key={o.id}>
+            <h2>{o.items.map(i=>i.product_name+' × '+i.quantity).join(', ')}</h2><Badge>{tr(o.status)}</Badge>
+            {o.pet && <Detail label={tr('Pet')}>{pets.find(p=>p.id===o.pet)?.name || o.pet}</Detail>}
+            {o.appointment && <Detail label={tr('Appointment')}>#{o.appointment}</Detail>}
+            <Detail label={tr('Total')}>{money(o.total_amount)}</Detail>
+            {staff && step && <Button onClick={()=>run(()=>send('orders/'+o.id+'/'+step[0]+'/'))}>{tr(step[1])}</Button>}
+            {step && <Button onClick={()=>run(()=>send('orders/'+o.id+'/cancel/'))}>{tr('Cancel order')}</Button>}
+            {!staff && o.status!=='cancelled' && Number(o.total_amount)>0 && (!pay || pendingOnline || (pay.status==='pending' && pay.method==='on_site')) &&
+              <CardPay target={{order:o.id}} pending={pendingOnline} provider={pay?.provider} onPaid={reload}/>}
+            {pay && <Detail label={tr('Payment')}>{tr(pay.status)}</Detail>}
+            {!staff && !pay && o.status!=='cancelled' && Number(o.total_amount)>0 && <Button onClick={()=>run(()=>request('payments/',{
+              method:'POST',extraHeaders:{'Idempotency-Key':'order-'+o.id},body:{order:o.id,method:'on_site'}
+            }))}>{tr('Pay at the clinic')}</Button>}
+          </Card>
+        })}
+      </>}
+      {tab==='Prescriptions' && <>
+        {staff && <Card><h2>{tr('Issue prescription')}</h2><form className="stack" onSubmit={prescribe}>
+          <Field label={tr('Pet')}><select name="pet" required>{petOptions}</select></Field>
+          <Field label={tr('Product')}><select name="product" defaultValue=""><option value="">—</option>{activeProducts.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+          <Field label={tr('Notes')} name="note"/><Field label={tr('Expires')} type="datetime-local" name="expiry" required/>
+          <Button type="submit" disabled={!pets.length}>{tr('Issue prescription')}</Button>
+        </form></Card>}
+        {!rx.length && <Card>{tr('No prescriptions yet.')}</Card>}
+        {rx.map(r=><Card key={r.id}>
+          <h2>{products.find(p=>p.id===r.product)?.name || tr('Prescription')}</h2>
+          <Detail label={tr('Pet')}>{pets.find(p=>p.id===r.pet)?.name}</Detail><p>{r.note}</p>
+          <small>{tr('Expires')} · {new Date(r.expires_at).toLocaleString(language)}</small>
+        </Card>)}
+      </>}
+      {tab==='Payments' && <PharmacyPayments payments={receipts} staff={staff} admin={admin} clinic={clinic} run={run}/>}
+      {tab==='Inventory' && admin && <PharmacyInventory clinic={clinic} products={products} categories={categories} stock={stock} run={run} busy={busy}/>}
+    </fieldset>
+  </>
 }

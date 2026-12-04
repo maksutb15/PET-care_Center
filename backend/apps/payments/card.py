@@ -63,14 +63,14 @@ class CardResponse(serializers.Serializer):
     paid = serializers.BooleanField()
 
 
-def locked_target(request):
+def locked_target(request, allow_free=False):
     serializer = CardTarget(data=request.data)
     serializer.is_valid(raise_exception=True)
     field, pk = next(iter(serializer.validated_data.items()))
     model = Appointment if field == 'appointment' else Order
     target = get_object_or_404(model.objects.select_for_update(), pk=pk, owner=request.user)
     amount = target.price_snapshot if field == 'appointment' else target.total_amount
-    if target.status == 'cancelled' or amount <= 0:
+    if target.status == 'cancelled' or amount < 0 or (amount == 0 and not allow_free):
         raise ValidationError('There is no outstanding amount for this booking.')
     return field, target, amount
 

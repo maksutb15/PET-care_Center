@@ -7,6 +7,8 @@ import hashlib
 import secrets
 from datetime import timedelta
 from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import generics, permissions, status, viewsets
@@ -17,14 +19,103 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.clinics.access import has_clinic_role, managed_clinic_ids
 from apps.clinics.models import Clinic, ClinicMembership
-from .models import Invitation
-from .serializers import UserSerializer, RegistrationSerializer, InvitationSerializer
+from .models import CustomUser, Invitation
+from .serializers import UserSerializer, RegistrationSerializer, InvitationSerializer, ResetEmailSerializer, ResetPasswordSerializer
+from .email_codes import DeliveryUnavailable, consume, issue, mail_enabled
+
+
+class CodeRequested(serializers.Serializer):
+    code_required = serializers.BooleanField()
+
+
+def code_sent():
+    return Response({"code_required": True}, status=status.HTTP_202_ACCEPTED)
+
+
+def invalid_code():
+    raise ValidationError("Invalid or expired verification code.")
+
+
+class MailStatus(serializers.Serializer):
+    email_codes = serializers.BooleanField()
+
+
+class MailStatusView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    @extend_schema(responses=MailStatus)
+    def get(self, request):
+        return Response({"email_codes": mail_enabled()}, headers={"Cache-Control": "no-store"})
 
 
 class RegisterView(generics.CreateAPIView):
     throttle_classes = [RegisterThrottle]
     permission_classes = [permissions.AllowAny]
     serializer_class = RegistrationSerializer
+
+    @extend_schema(responses={201: RegistrationSerializer, 202: CodeRequested})
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+        code = serializer.validated_data.pop("code", None)
+        if not mail_enabled():
+            if code is not None:
+                raise DeliveryUnavailable()
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        if code is None:
+            issue(email, "register")
+            return code_sent()
+        with transaction.atomic():
+            if consume(email, "register", code):
+                serializer.save()
+                return Response(serializer.data, status=status.HTTP_201_CREATED)
+        invalid_code()
+
+
+class ResetRequestView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [RegisterThrottle]
+
+    @extend_schema(request=ResetEmailSerializer, responses={202: CodeRequested})
+    def post(self, request):
+        serializer = ResetEmailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"].lower()
+        if not mail_enabled():
+            raise DeliveryUnavailable()
+        user = CustomUser.objects.filter(email__iexact=email, is_active=True).first()
+        if user and user.has_usable_password():
+            issue(email, "reset", user.password)
+        return code_sent()
+
+
+class ResetConfirmView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [LoginThrottle]
+
+    @extend_schema(request=ResetPasswordSerializer, responses={204: None})
+    def post(self, request):
+        serializer = ResetPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        email = data["email"].lower()
+        with transaction.atomic():
+            user = CustomUser.objects.select_for_update().filter(email__iexact=email, is_active=True).first()
+            if user and user.has_usable_password() and consume(email, "reset", data["code"], user.password):
+                try:
+                    validate_password(data["password"], user)
+                except DjangoValidationError as exc:
+                    raise ValidationError({"password": exc.messages}) from exc
+                user.set_password(data["password"])
+                user.save(update_fields=["password"])
+                Token.objects.filter(user=user).delete()
+                return Response(status=status.HTTP_204_NO_CONTENT)
+        invalid_code()
 
 
 class LoginView(APIView):

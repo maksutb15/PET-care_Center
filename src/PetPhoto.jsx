@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react'
 import { usePreferences } from './Preferences'
 import { Field } from './ui'
 
-export default function PetPhoto({ value, onChange, onBusy, onError }) {
+export default function PetPhoto({ value, onChange, onBusy, onError, label = 'Pet photo' }) {
   const { tr } = usePreferences()
   const version = useRef(0)
   useEffect(() => () => { version.current++ }, [])
@@ -29,8 +29,8 @@ export default function PetPhoto({ value, onChange, onBusy, onError }) {
     } catch { if (seq === version.current) onError(tr('Choose a supported image smaller than 20 MB.')) }
     finally { URL.revokeObjectURL(url); if (seq === version.current) onBusy(false) }
   }
-  return <fieldset className="stack"><legend>{tr('Pet photo')}</legend>
-    {value && <img className="pet-portrait" src={value} alt={tr('Pet photo')} />}
+  return <fieldset className="stack"><legend>{tr(label)}</legend>
+    {value && <img className="pet-portrait" src={value} alt={tr(label)} />}
     <Field label={tr('Take a photo')} type="file" accept="image/*" capture="environment" onChange={choose} />
     <Field label={tr('Choose from gallery')} type="file" accept="image/*" onChange={choose} />
   </fieldset>

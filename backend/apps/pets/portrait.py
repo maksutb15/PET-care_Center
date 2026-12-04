@@ -4,7 +4,7 @@ from PIL import Image, ImageOps
 from rest_framework import serializers
 
 
-def thumbnail(value):
+def thumbnail(value, error_message='Choose a valid pet photo.'):
     if not value:
         return ''
     try:
@@ -20,4 +20,4 @@ def thumbnail(value):
             image.save(output, format='JPEG', quality=76)
         return 'data:image/jpeg;base64,' + base64.b64encode(output.getvalue()).decode('ascii')
     except (ValueError, OSError, Image.DecompressionBombError):
-        raise serializers.ValidationError('Choose a valid pet photo.')
+        raise serializers.ValidationError(error_message)

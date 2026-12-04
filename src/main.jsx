@@ -18,6 +18,7 @@ import {
 } from './ui'
 import Auth from './Auth'
 import Pharmacy from './Pharmacy'
+import { HalykResult } from './CardPay'
 import Driver from './Driver'
 import { Team, Join, Profile } from './Team'
 import { Overview, Catalogue, PetPage, VisitList } from './Owner'
@@ -42,23 +43,27 @@ function OwnerReminders({ openVisit }) {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [hours, setHours] = useState('72')
   useEffect(() => {
     const controller = new AbortController()
-    setError('')
-    request('reminders/', { signal: controller.signal })
-      .then(setRows)
+    setError(''); setRows(null)
+    request('reminders/?hours=' + hours, { signal: controller.signal })
+      .then(result=>{ if (!controller.signal.aborted) setRows(result) })
       .catch(err => { if (!controller.signal.aborted) setError(err.message) })
     return () => controller.abort()
-  }, [attempt])
+  }, [attempt, hours])
   if (error) return <><ErrorText message={error}/><Button onClick={() => setAttempt(attempt + 1)}>{tr('Retry')}</Button></>
-  if (!rows) return <p role="status">{tr('Loading…')}</p>
-  if (!rows.length) return <p>{tr('No upcoming reminders.')}</p>
   const time = new Intl.DateTimeFormat(language, { dateStyle:'medium', timeStyle:'short', timeZone:clinic.timezone })
-  return rows.map(row => <button key={row.type + row.appointment} className="list-link" onClick={() => openVisit(row.appointment)}>
+  return <><label className="field"><span>{tr('Reminder window')}</span><select value={hours} onChange={e=>setHours(e.target.value)}>
+    {[[24,'Next 24 hours'],[72,'Next 3 days'],[168,'Next 7 days']].map(([value,label])=><option key={value} value={value}>{tr(label)}</option>)}
+  </select></label>
+  {!rows && <p role="status">{tr('Loading…')}</p>}
+  {rows?.length===0 && <p>{tr('No upcoming reminders.')}</p>}
+  {rows?.map(row => <button key={row.type + row.appointment} className="list-link" onClick={() => openVisit(row.appointment)}>
     <strong>{row.pet_name} · {tr(row.type === 'pickup' ? 'Pickup' : row.service_name)}</strong>
     <small>{time.format(new Date(row.starts_at))}{row.type === 'pickup' && row.pickup_address && ' · ' + row.pickup_address}</small>
     {row.type === 'pickup' && row.driver_name && <small>{tr('Driver')} · {row.driver_name}</small>}
-  </button>)
+  </button>)}</>
 }
 function Shell({ children, section }) {
   const { tr, formatDay, clock } = usePreferences()
@@ -162,6 +167,7 @@ function Shell({ children, section }) {
             </button>
           </div>
         </div>
+        {user.role === 'owner' && <HalykResult reference={new URLSearchParams(location.search).get('halyk')}/>}
         {children}
       </main>
       {menu && (
@@ -286,6 +292,8 @@ function App() {
     drivers = [],
     trips = [],
     members = [],
+    invitations = [],
+    clinicDashboard,
     clinic,
   } = db || {}
   const petFor = (v) => pets.find((p) => p.id === v?.petId)
@@ -410,6 +418,8 @@ function App() {
         drivers,
         trips,
         members,
+        invitations,
+        clinicDashboard,
         clinic,
         mutate,
         refresh,

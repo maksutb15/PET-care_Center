@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { authenticate, request, list } from './api'
 import { Badge, Button, ErrorText, Field, useApp } from './ui'
 
@@ -13,6 +13,17 @@ export default function EmailCodeForm({ register, teamRole, onRegistered, tr = t
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [mailAvailable, setMailAvailable] = useState(null)
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (register) return
+    const controller = new AbortController()
+    setError('')
+    request('auth/mail-status/', { token: null, signal: controller.signal })
+      .then(result => setMailAvailable(result.email_codes))
+      .catch(err => { if (!controller.signal.aborted) setError(err.message) })
+    return () => controller.abort()
+  }, [register, attempt])
   const signInPath = teamRole === 'clinic_staff' ? '/clinic/login' : teamRole === 'clinic_transport' ? '/driver/login' : '/login'
   const [created, setCreated] = useState(false)
   const verifying = step === 'verify'
@@ -69,7 +80,12 @@ export default function EmailCodeForm({ register, teamRole, onRegistered, tr = t
     }
   }
   if (step === 'pending') return <section className="auth-form"><h1>{tr('Account created')}</h1><p role="status">{tr('Your clinic administrator must activate your access in Team. Then sign in with the email and password you chose.')}</p><Button onClick={() => go(signInPath)}>{tr('Back to sign in')}</Button></section>
-  if (!register && import.meta.env.PROD && import.meta.env.VITE_EMAIL_RECOVERY !== '1') return <section className="auth-form"><h1>{tr('Reset your password')}</h1><p>{tr('Contact the clinic administrator for account recovery.')}</p><Button onClick={() => go('/login')}>{tr('Back to sign in')}</Button></section>
+  if (!register && mailAvailable !== true) return <section className="auth-form">
+    <h1>{tr('Reset your password')}</h1>
+    {error ? <><ErrorText message={error}/><Button onClick={() => setAttempt(attempt + 1)}>{tr('Retry')}</Button></>
+      : <p role="status">{tr(mailAvailable === null ? 'Loading…' : 'Contact the clinic administrator for account recovery.')}</p>}
+    <Button onClick={() => go(signInPath)}>{tr('Back to sign in')}</Button>
+  </section>
   const title = step === 'done' ? 'Password updated' : verifying ? (register ? 'Verify your email' : 'Choose a new password') : register ? (teamRole === 'clinic_transport' ? 'Create a driver account' : teamRole === 'clinic_staff' ? 'Create an employee account' : 'Create an account') : 'Reset your password'
   return (
     <form className="auth-form" onSubmit={submit}>

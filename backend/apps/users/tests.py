@@ -1,9 +1,11 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from .test_email_codes import last_code
 from rest_framework.test import APIClient
 from apps.clinics.models import Clinic, ClinicMembership
 from .models import CustomUser, Invitation
 
 
+@override_settings(PETCARE_LOCAL_MAIL=True)
 class UserApiTests(TestCase):
     def setUp(self):
         self.client = APIClient()
@@ -16,10 +18,13 @@ class UserApiTests(TestCase):
         )
 
     def test_registration_and_login(self):
-        response = self.client.post("/api/auth/register/", {
+        payload = {
             "email": "Owner@Example.com", "first_name": "Pet", "last_name": "Owner",
             "password": "StrongPassword444!",
-        })
+        }
+        self.assertEqual(self.client.post("/api/auth/register/", payload).status_code, 202)
+        self.assertFalse(CustomUser.objects.filter(email__iexact=payload["email"]).exists())
+        response = self.client.post("/api/auth/register/", {**payload, "code": last_code()})
         self.assertEqual(response.status_code, 201, response.data)
         self.assertNotIn("password", response.data)
         login = self.client.post("/api/auth/login/", {
@@ -28,12 +33,28 @@ class UserApiTests(TestCase):
         self.assertEqual(login.status_code, 200, login.data)
         self.assertIn("token", login.data)
 
+    def test_account_photo_survives_a_fresh_request(self):
+        import base64
+        from io import BytesIO
+        from PIL import Image
+
+        self.client.force_authenticate(self.admin)
+        upload = BytesIO()
+        Image.new('RGB', (20, 20), 'green').save(upload, format='JPEG')
+        portrait = 'data:image/jpeg;base64,' + base64.b64encode(upload.getvalue()).decode()
+        url = '/api/auth/me/'
+        self.assertEqual(self.client.patch(url, {'portrait': portrait}, format='json').status_code, 200)
+        self.assertTrue(self.client.get(url).data['portrait'].startswith('data:image/jpeg;base64,'))
+        self.assertEqual(self.client.patch(url, {'portrait': 'bad image'}, format='json').status_code, 400)
+
     def test_registration_accepts_a_single_name(self):
         for email, surname in [("single@example.test", {"last_name": ""}), ("omitted@example.test", {})]:
             with self.subTest(email=email):
-                response = self.client.post("/api/auth/register/", {
+                payload = {
                     "email": email, "first_name": "Aslan", "password": "StrongPassword444!", **surname,
-                })
+                }
+                self.assertEqual(self.client.post("/api/auth/register/", payload).status_code, 202)
+                response = self.client.post("/api/auth/register/", {**payload, "code": last_code()})
                 self.assertEqual(response.status_code, 201, response.data)
                 self.assertEqual(response.data["first_name"], "Aslan")
                 self.assertEqual(response.data["last_name"], "")

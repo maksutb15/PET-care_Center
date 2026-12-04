@@ -68,7 +68,11 @@ export function account(raw) {
       [raw.first_name, raw.last_name].filter(Boolean).join(' ') || raw.email,
     role: staff ? 'staff' : raw.role === 'driver' ? 'driver' : 'owner',
     firstName: raw.first_name,
+    portrait: raw.portrait || '',
+    avatar: raw.avatar || '',
     lastName: raw.last_name,
+    preferredLanguage: raw.preferred_language,
+    timezone: raw.timezone,
     apiRole: raw.role,
     clinic: raw.memberships?.find((m) =>
       (raw.role === 'admin' ? ['clinic_admin'] : raw.role === 'driver' ? ['clinic_transport'] : ['clinic_staff']).includes(m.role),
@@ -113,7 +117,7 @@ export async function loadWorkspace({ token }) {
     (c) => c.is_active && (!user.clinic || c.id === user.clinic),
   )
   if (!clinic) throw Error('No active clinic is available.')
-  const [petRows, serviceRows, visits, trips, drivers, members] = await Promise.all([
+  const [petRows, serviceRows, visits, trips, drivers, members, invitations, clinicDashboard] = await Promise.all([
     user.role === 'driver' ? [] : list('pets/', token),
     user.role === 'driver' ? [] : list('services/', token),
     user.role === 'driver' ? [] : list('appointments/', token),
@@ -122,6 +126,8 @@ export async function loadWorkspace({ token }) {
       ? request('clinics/' + clinic.id + '/drivers/', { token })
       : [],
     user.apiRole === 'admin' ? list('memberships/', token) : [],
+    user.apiRole === 'admin' ? list('invitations/', token) : [],
+    user.role === 'staff' ? request('clinics/' + clinic.id + '/dashboard/', {token}) : null,
   ])
   const today = localDay(clinic.timezone)
   const catalogue = serviceRows
@@ -192,6 +198,8 @@ export async function loadWorkspace({ token }) {
               destination: t.return_address,
               phone: t.contact_phone,
               notes: t.handling_notes,
+              staffNotes: t.staff_notes,
+              history: t.history,
               window: t.pickup_window || t.preferred_pickup,
               preferred: t.preferred_pickup,
               driverId: t.assigned_driver,
@@ -214,6 +222,8 @@ export async function loadWorkspace({ token }) {
     drivers,
     trips: trips.filter(t => t.clinic === clinic.id),
     members: members.filter(m => m.clinic === clinic.id),
+    invitations: invitations.filter(row => row.clinic === clinic.id),
+    clinicDashboard,
     visits: appointments.sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
   }
 }

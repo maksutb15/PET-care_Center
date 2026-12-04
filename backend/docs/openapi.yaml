@@ -595,6 +595,56 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/auth/mail-status/:
+    get:
+      operationId: auth_mail_status_retrieve
+      tags:
+      - auth
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailStatus'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/auth/me/:
     get:
       operationId: auth_me_retrieve
@@ -707,6 +757,126 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/auth/password-reset/:
+    post:
+      operationId: auth_password_reset_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetEmailRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResetEmailRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResetEmailRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeRequested'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/auth/password-reset/confirm/:
+    post:
+      operationId: auth_password_reset_confirm_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/auth/register/:
     post:
       operationId: auth_register_create
@@ -734,6 +904,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Registration'
+          description: ''
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeRequested'
           description: ''
         '400':
           content:
@@ -2408,6 +2584,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/payments/{id}/halyk-sync/:
+    post:
+      operationId: payments_halyk_sync_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this payment.
+        required: true
+      tags:
+      - payments
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/payments/{id}/mark-paid/:
     post:
       operationId: payments_mark_paid_create
@@ -2690,6 +2925,190 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CardResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/payments/halyk/checkout/:
+    post:
+      operationId: payments_halyk_checkout_create
+      tags:
+      - payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardTargetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CardTargetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CardTargetRequest'
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HalykResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/payments/halyk/history/:
+    get:
+      operationId: payments_halyk_history_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - payments
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedHalykHistoryItemList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/payments/halyk/receipt/{reference}/:
+    post:
+      operationId: payments_halyk_receipt_create
+      parameters:
+      - in: path
+        name: reference
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - payments
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HalykResponse'
           description: ''
         '400':
           content:
@@ -5769,6 +6188,9 @@ components:
         card_checkout_enabled:
           type: boolean
           readOnly: true
+        halyk_mode:
+          type: string
+          readOnly: true
         timezone:
           type: string
           maxLength: 100
@@ -5789,6 +6211,7 @@ components:
       - city
       - created_at
       - email
+      - halyk_mode
       - id
       - name
       - updated_at
@@ -5885,6 +6308,13 @@ components:
       - city
       - email
       - name
+    CodeRequested:
+      type: object
+      properties:
+        code_required:
+          type: boolean
+      required:
+      - code_required
     CompleteRequestRequest:
       type: object
       properties:
@@ -5970,6 +6400,64 @@ components:
         * `male` - Male
         * `female` - Female
         * `unknown` - Unknown
+    HalykHistoryItem:
+      type: object
+      properties:
+        reference:
+          type: string
+          format: uuid
+          readOnly: true
+        appointment:
+          type: integer
+          readOnly: true
+          nullable: true
+        order:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        mode:
+          type: string
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - appointment
+      - created_at
+      - mode
+      - order
+      - reference
+      - status
+    HalykResponse:
+      type: object
+      properties:
+        reference:
+          type: string
+          format: uuid
+        mode:
+          type: string
+        status:
+          type: string
+        launch_url:
+          type: string
+          format: uri
+        ticket:
+          type: string
+      required:
+      - mode
+      - reference
+      - status
     Invitation:
       type: object
       properties:
@@ -6123,6 +6611,13 @@ components:
       required:
       - token
       - user
+    MailStatus:
+      type: object
+      properties:
+        email_codes:
+          type: boolean
+      required:
+      - email_codes
     MembershipSummary:
       type: object
       properties:
@@ -6384,6 +6879,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ClinicMembership'
+    PaginatedHalykHistoryItemList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/HalykHistoryItem'
     PaginatedInvitationList:
       type: object
       required:
@@ -6779,6 +7297,8 @@ components:
           type: string
           format: binary
           nullable: true
+        portrait:
+          type: string
         preferred_language:
           allOf:
           - $ref: '#/components/schemas/PreferredLanguageEnum'
@@ -7250,6 +7770,11 @@ components:
           type: string
           writeOnly: true
           minLength: 8
+        code:
+          type: string
+          writeOnly: true
+          minLength: 1
+          pattern: ^[0-9]{6}$
       required:
       - email
       - first_name
@@ -7296,6 +7821,37 @@ components:
           format: date-time
       required:
       - starts_at
+    ResetEmailRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 100
+      required:
+      - email
+    ResetPasswordRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 100
+        code:
+          type: string
+          minLength: 1
+          pattern: ^[0-9]{6}$
+        password:
+          type: string
+          writeOnly: true
+          minLength: 8
+          maxLength: 256
+      required:
+      - code
+      - email
+      - password
     Service:
       type: object
       properties:
@@ -7760,6 +8316,8 @@ components:
           type: string
           format: uri
           nullable: true
+        portrait:
+          type: string
         preferred_language:
           allOf:
           - $ref: '#/components/schemas/PreferredLanguageEnum'

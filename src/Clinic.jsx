@@ -1,5 +1,7 @@
 import Payment from './Payment'
 import TripLocation from './TripLocation'
+import { StaffScheduleActions, TransportHistory } from './VisitActions'
+import ClinicReport from './ClinicReport'
 import React, { useState } from 'react'
 import { usePreferences } from './Preferences'
 import { stages } from './data'
@@ -21,7 +23,7 @@ import {
 
 export function Clinic() {
   const { tr, formatDay, clock } = usePreferences()
-  const { visits, go, petFor, accountFor, today: clinicDay, clinic } = useApp()
+  const { visits, go, petFor, accountFor, today: clinicDay, clinic, clinicDashboard } = useApp()
   const scheduleDay =
     visits.find((v) => v.date >= clinicDay && v.status !== 'Cancelled')?.date ||
     clinicDay
@@ -37,16 +39,16 @@ export function Clinic() {
       scheduleDay === clinicDay ? 'Appointments today' : 'Next clinic day',
       tr('Completed: {count}', { count: today.filter((v) => v.status === 'Completed').length }),
     ],
-    [trips.length, 'Transport requests', tr('Awaiting review: {count}', { count: pending.length })],
+    [trips.length, 'Transport requests', tr('Awaiting review: {count}', { count: clinicDashboard?.pending_transport ?? pending.length })],
     [
       trips.filter((v) => v.transport.status === 'Confirmed').length,
       'Scheduled pickups',
-      'Capacity available',
+      tr('Picked Up') + ': ' + trips.filter((v) => v.transport.status === 'Picked Up').length,
     ],
     [
       trips.filter((v) => v.transport.status === 'At Clinic').length,
       'Return trip',
-      'Ready to assign',
+      tr('Returned') + ': ' + visits.filter((v) => v.transport?.status === 'Returned').length,
     ],
   ]
   return (
@@ -165,6 +167,7 @@ export function Clinic() {
           ))}
         </Card>
       </div>
+      <ClinicReport/>
     </>
   )
 }
@@ -182,6 +185,7 @@ export function Review({ visit: v }) {
   const [reject, setReject] = useState(false),
     [reason, setReason] = useState(''),
     [err, setErr] = useState('')
+  const [staffNotes, setStaffNotes] = useState(t?.staffNotes || '')
   async function update(next) {
     try {
       if (next === 'Confirmed' && Object.values(fields).some((s) => !s.trim()))
@@ -191,6 +195,7 @@ export function Review({ visit: v }) {
       if (next === 'Rejected' && !reason.trim())
         throw Error('Enter a reason for the owner.')
       const body = { status: next.toLowerCase().replaceAll(' ', '_') }
+      if (staffNotes !== (t?.staffNotes || '')) body.staff_notes = staffNotes.trim()
       if (next === 'Confirmed')
         Object.assign(body, {
           assigned_driver: Number(fields.driver),
@@ -238,6 +243,7 @@ export function Review({ visit: v }) {
       </Detail>
       <Detail label={tr('Status')}>{tr(v.status)}</Detail>
       <Payment visit={v} />
+      <StaffScheduleActions visit={v}/>
       {v.status === 'Confirmed' && (
         <Button tone="primary" onClick={completeVisit}>
           {tr('Complete appointment')}
@@ -328,6 +334,8 @@ export function Review({ visit: v }) {
               <small>
                 {tr('Pickup and return are assigned manually. Times are estimates; update the owner if the plan changes.')}
               </small>
+              {(requested || (user.apiRole==='admin' && step>0 && step<stages.length-1)) && <Field label={tr('Trip notes visible to the pet owner')}><textarea value={staffNotes} onChange={e=>setStaffNotes(e.target.value)}/></Field>}
+              <TransportHistory events={t.history}/>
               {requested ? (
                 <div className="row actions">
                   <Button tone="primary" onClick={() => update('Confirmed')}>
@@ -373,9 +381,6 @@ export function Review({ visit: v }) {
                   <hr />
                 </React.Fragment>
               ))}
-              <small>
-                {tr('Status updates are recorded by staff. No live tracking is used.')}
-              </small>
             </Card>
           </div>
         </>

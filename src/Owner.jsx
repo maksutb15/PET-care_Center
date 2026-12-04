@@ -307,6 +307,10 @@ export function PetEditor({ pet, onClose, onSave }) {
         name: values.name,
         species: values.species,
         breed: values.breed,
+        color: values.color,
+        gender: values.gender,
+        microchip_number: values.microchip_number || null,
+        allergies: values.allergies,
         size: values.size.toLowerCase(),
         weight_kg: values.weight || null,
         date_of_birth: values.birthday || null,
@@ -358,6 +362,8 @@ export function PetEditor({ pet, onClose, onSave }) {
               ['Name', 'name'],
               ['Species', 'species'],
               ['Breed', 'breed'],
+              ['Coat colour', 'color'],
+              ['Microchip number', 'microchip_number'],
               ['Weight (kg)', 'weight'],
               ['Date of birth', 'birthday'],
             ].map(([label, key]) => (
@@ -391,7 +397,13 @@ export function PetEditor({ pet, onClose, onSave }) {
                 ))}
               </select>
             </Field>
+            <Field label={tr('Sex')}>
+              <select name="gender" defaultValue={pet?.gender || 'unknown'}>
+                {['unknown', 'male', 'female'].map(key => <option key={key} value={key}>{tr(key)}</option>)}
+              </select>
+            </Field>
           </div>
+          <Field label={tr('Allergies')}><textarea name="allergies" defaultValue={pet?.allergies || ''}/></Field>
           <Field label={tr('Handling notes')}>
             <textarea name="notes" defaultValue={pet?.notes || ''} />
           </Field>
@@ -474,6 +486,10 @@ export function PetPage({ id }) {
                   ['Name', pet.name],
                   ['Species', tr(pet.species)],
                   ['Breed', pet.breed],
+                  ['Coat colour', pet.color],
+                  ['Sex', tr(pet.gender || 'unknown')],
+                  ['Microchip number', pet.microchip_number],
+                  ['Allergies', pet.allergies],
                   [
                     'Size / weight',
                     [tr(pet.size), weightLabel(pet.weight_kg)].filter(Boolean).join(' · '),

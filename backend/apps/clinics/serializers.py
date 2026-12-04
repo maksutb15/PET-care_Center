@@ -10,6 +10,11 @@ class ClinicSerializer(serializers.ModelSerializer):
     longitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-180, max_value=180, allow_null=True, required=False, write_only=True)
 
     card_checkout_enabled = serializers.SerializerMethodField()
+    halyk_mode = serializers.SerializerMethodField()
+
+    def get_halyk_mode(self, clinic) -> str:
+        from apps.payments.halyk import clinic_mode
+        return clinic_mode(clinic.pk) or ''
 
     def get_card_checkout_enabled(self, clinic) -> bool:
         return bool(os.environ.get("STRIPE_SECRET_KEY") and os.environ.get("STRIPE_WEBHOOK_SECRET"))
@@ -47,7 +52,7 @@ class ClinicSerializer(serializers.ModelSerializer):
     class Meta:
         model = Clinic
         fields = ["id", "name", "email", "phone", "address", "city", "country",
-                  "description", "opening_hours", "card_checkout_enabled", "timezone", "latitude", "longitude", "is_active", "created_at", "updated_at"]
+                  "description", "opening_hours", "card_checkout_enabled", "halyk_mode", "timezone", "latitude", "longitude", "is_active", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
 
 class ClinicMembershipSerializer(serializers.ModelSerializer):

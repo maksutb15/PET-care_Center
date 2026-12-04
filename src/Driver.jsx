@@ -1,5 +1,6 @@
 import { usePreferences } from './Preferences'
 import TripLocation from './TripLocation'
+import { TransportHistory } from './VisitActions'
 import React, { useState } from 'react'
 import { request } from './api'
 import { Badge, Button, Card, Detail, ErrorText, Title, useApp } from './ui'
@@ -37,6 +38,7 @@ function Trip({ trip, timezone }) {
     <Detail label={tr("Pet size / vehicle capacity")}>{trip.pet_size} / {trip.vehicle_capacity || 'Ask the clinic'}</Detail>
     <p><strong>{tr("Handling instructions")}</strong><br />{trip.handling_notes || 'No additional instructions.'}</p>
     <ErrorText message={error} />
+    <TransportHistory events={trip.history}/>
     {next && <TripLocation id={trip.id} driver />}
     {next && <Button tone="primary" disabled={busy} onClick={advance}>{tr(busy ? 'Saving…' : next[1])}</Button>}
   </Card>

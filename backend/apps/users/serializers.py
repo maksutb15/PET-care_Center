@@ -6,6 +6,7 @@ from apps.core.exceptions import EmailExists
 from django.contrib.auth import get_user_model, password_validation
 from rest_framework import serializers
 from .models import Invitation
+from apps.pets.portrait import thumbnail
 
 User = get_user_model()
 
@@ -13,6 +14,9 @@ User = get_user_model()
 class UserSerializer(serializers.ModelSerializer):
     memberships = serializers.SerializerMethodField()
     role = serializers.SerializerMethodField()
+
+    def validate_portrait(self, value):
+        return thumbnail(value, error_message='Choose a valid profile photo.')
 
     @extend_schema_field(MembershipSummary(many=True))
     def get_memberships(self, obj):
@@ -36,18 +40,19 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name", "avatar",
+        fields = ["id", "email", "first_name", "last_name", "avatar", "portrait",
                   "preferred_language", "timezone", "date_joined", "memberships", "role"]
         read_only_fields = ["id", "email", "date_joined"]
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
+    code = serializers.RegexField(r"^[0-9]{6}\Z", write_only=True, required=False)
     email = serializers.EmailField(max_length=100)
-    password = serializers.CharField(write_only=True, style={"input_type": "password"}, min_length=8)
+    password = serializers.CharField(write_only=True, style={"input_type": "password"}, min_length=8, trim_whitespace=False)
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name", "password"]
+        fields = ["id", "email", "first_name", "last_name", "password", "code"]
         read_only_fields = ["id"]
 
     def validate_email(self, value):
@@ -68,6 +73,15 @@ class RegistrationSerializer(serializers.ModelSerializer):
             if User.objects.filter(email__iexact=validated_data["email"]).exists():
                 raise EmailExists()
             raise
+
+
+class ResetEmailSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=100)
+
+
+class ResetPasswordSerializer(ResetEmailSerializer):
+    code = serializers.RegexField(r"^[0-9]{6}\Z")
+    password = serializers.CharField(min_length=8, max_length=256, trim_whitespace=False, write_only=True)
 
 
 class InvitationSerializer(serializers.ModelSerializer):

@@ -37,7 +37,7 @@ class MockProvider(PaymentProvider):
 
 
 class HalykProvider(PaymentProvider):
-    """Disabled scaffold: implement hosted checkout/status verification with merchant credentials."""
+    """Halyk uses its dedicated checkout and bank status endpoints in halyk_views."""
     def create_checkout(self, payment):
         raise ProviderUnavailable()
 

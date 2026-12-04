@@ -1,5 +1,6 @@
 import Payment, { money } from './Payment'
 import TripLocation from './TripLocation'
+import { RequestTransport, TransportHistory } from './VisitActions'
 import React, { useEffect, useState } from 'react'
 import { usePreferences } from './Preferences'
 import { emptyTrip, shiftDay, stages } from './data'
@@ -544,6 +545,8 @@ export function Status({ visit: v }) {
         <Card>
           <h2>{tr('Pickup & return')}</h2>
           <Badge warn={t?.status === 'Requested'}>{tr(tripLabel(t))}</Badge>
+          {!t && confirmed && <RequestTransport visit={v}/>}
+          {t && <TransportHistory events={t.history}/>}
           {t && (
             <>
               {t.status === 'Requested' && (
@@ -552,6 +555,7 @@ export function Status({ visit: v }) {
                 </small>
               )}
               {t.reason && <p>{t.reason}</p>}
+                {t.staffNotes && <Detail label={tr('Trip notes')}>{t.staffNotes}</Detail>}
               <Detail label={tr('Address')}>{t.pickup}</Detail>
               {['Confirmed','Picked Up','At Clinic'].includes(t.status) && <TripLocation id={t.id} />}
               <Detail label={t.driverId ? tr('Pickup window') : tr('Preferred pickup')}>

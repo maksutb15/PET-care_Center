@@ -113,6 +113,12 @@ def cancel_target_payment(actor, **target):
     payment = Payment.objects.select_for_update().filter(**target).first()
     if payment is None:
         return
+    if payment.provider == 'halyk' and payment.method == Payment.Method.ONLINE:
+        from .halyk_views import sync_attempt
+        result = sync_attempt(payment.provider_reference)
+        if result.status not in ('failed', 'refunded'):
+            raise ValidationError('The clinic must resolve or refund this invoice with Halyk before cancellation.')
+        payment.refresh_from_db()
     if payment.provider == 'stripe' and payment.status == Payment.Status.PENDING:
         from .card import close_card_session
         close_card_session(payment)
