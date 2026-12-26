@@ -38,6 +38,15 @@ class TransportDetailsTests(TestCase):
         self.assertEqual(response.data['return_address'], 'Example 1')
         return TransportRequest.objects.get(pk=response.data['id'])
 
+    def test_no_new_pickup_after_start(self):
+        Appointment.objects.filter(pk=self.appointment.pk).update(
+            starts_at=timezone.now() - timedelta(hours=1))
+        response = self.client.post('/api/transport/', {
+            'appointment': self.appointment.pk, 'pickup_address': 'Example 1',
+        })
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertFalse(TransportRequest.objects.filter(appointment=self.appointment).exists())
+
     def test_pickup_address_required(self):
         response = self.client.post('/api/transport/', {
             'appointment': self.appointment.pk, 'contact_phone': '+77000000000',

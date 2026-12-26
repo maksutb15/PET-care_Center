@@ -17,6 +17,7 @@ class ServiceSerializer(serializers.ModelSerializer):
         model = Service
         fields = ["id", "clinic", "name", "description", "duration_minutes", "price", "is_active"]
         read_only_fields = ["id"]
+        extra_kwargs = {"price": {"min_value": 0}}
 
     def validate_duration_minutes(self, value):
         if value < 1:
@@ -36,6 +37,17 @@ class ServiceSerializer(serializers.ModelSerializer):
         return attrs
 
 
+def validate_trip_coordinates(attrs):
+    errors = {}
+    for leg in ("pickup", "return"):
+        lat, lng = f"{leg}_latitude", f"{leg}_longitude"
+        if (attrs.get(lat) is None) != (attrs.get(lng) is None):
+            missing = lat if attrs.get(lat) is None else lng
+            errors[missing] = "Enter both latitude and longitude or leave both blank."
+    if errors:
+        raise serializers.ValidationError(errors)
+
+
 class TransportInputSerializer(serializers.Serializer):
     pickup_latitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-90, max_value=90, required=False, allow_null=True)
     pickup_longitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-180, max_value=180, required=False, allow_null=True)
@@ -51,6 +63,7 @@ class TransportInputSerializer(serializers.Serializer):
     preferred_pickup = serializers.CharField(max_length=100, required=False, allow_blank=True)
 
     def validate(self, attrs):
+        validate_trip_coordinates(attrs)
         attrs.setdefault("return_address", attrs["pickup_address"])
         return attrs
 
@@ -168,6 +181,7 @@ class TransportSerializer(serializers.ModelSerializer):
     })
 
     def validate(self, attrs):
+        validate_trip_coordinates(attrs)
         attrs.setdefault("return_address", attrs.get("pickup_address", ""))
         return attrs
 
@@ -202,6 +216,8 @@ class TransportSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Appointment is not yours.")
         if appointment.status != Appointment.Status.BOOKED:
             raise serializers.ValidationError("Appointment is not active.")
+        if appointment.starts_at <= timezone.now():
+            raise serializers.ValidationError("Pickup requires a future appointment.")
         if hasattr(appointment, "transport"):
             raise serializers.ValidationError("Transport already requested.")
         return appointment
@@ -209,6 +225,13 @@ class TransportSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         try:
             with transaction.atomic():
+                # Cancellation or rescheduling may have happened since validation.
+                current = Appointment.objects.select_for_update().get(
+                    pk=validated_data["appointment"].pk)
+                try:
+                    validated_data["appointment"] = self.validate_appointment(current)
+                except serializers.ValidationError as exc:
+                    raise serializers.ValidationError({"appointment": exc.detail}) from exc
                 return TransportRequest.objects.create(**validated_data)
         except IntegrityError:
             raise serializers.ValidationError({"appointment": "Transport request already exists."})
