@@ -116,10 +116,12 @@ export function Booking({ transport }) {
     setError('')
   }
   const [slots, setSlots] = useState(null),
+    [slotError, setSlotError] = useState(''),
     [reload, setReload] = useState(0)
   useEffect(() => {
     if (!service || transport) return
     const controller = new AbortController()
+    setSlotError('')
     setSlots(null)
     fetchSlots(clinic.id, service.id, data.date, controller.signal)
       .then((result) => {
@@ -143,8 +145,9 @@ export function Booking({ transport }) {
       })
       .catch((e) => {
         if (!controller.signal.aborted) {
-          setError(e.message)
+          setSlotError(e.message)
           setSlots([])
+          setDraft((current) => ({ ...current, time: '', startsAt: '' }))
         }
       })
     return () => controller.abort()
@@ -404,7 +407,12 @@ export function Booking({ transport }) {
                 </Button>
               ))}
             </div>
-            {slots === null ? (
+            {slotError ? (
+              <div>
+                <ErrorText message={slotError} />
+                <Button onClick={() => setReload((n) => n + 1)}>{tr('Retry')}</Button>
+              </div>
+            ) : slots === null ? (
               <small>{tr('Loading clinic availability…')}</small>
             ) : (
               !slots.some((s) => s.available) && (
@@ -544,7 +552,7 @@ export function Status({ visit: v }) {
         <Card>
           <h2>{tr('Pickup & return')}</h2>
           <Badge warn={t?.status === 'Requested'}>{tr(tripLabel(t))}</Badge>
-          {!t && confirmed && <RequestTransport visit={v}/>}
+          {!t && confirmed && Date.parse(v.startsAt) > Date.now() && <RequestTransport visit={v}/>}
           {t && <TransportHistory events={t.history}/>}
           {t && (
             <>

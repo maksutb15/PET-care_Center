@@ -1,16 +1,11 @@
 import { localDay } from './data'
+import { session } from './browserSession'
+export { session, setSession } from './browserSession'
 
 const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 export const demoEnabled =
   import.meta.env.DEV && import.meta.env.VITE_DEMO_LOGIN === '1'
 export const demoEmail = 'alex@example.test'
-const sessionKey = 'petcare.api.session'
-export const session = () =>
-  JSON.parse(sessionStorage.getItem(sessionKey) || 'null')
-export function setSession(value) {
-  if (value) sessionStorage.setItem(sessionKey, JSON.stringify(value))
-  else sessionStorage.removeItem(sessionKey)
-}
 export async function request(
   path,
   { method = 'GET', body, token = session()?.token, signal, extraHeaders = {} } = {},

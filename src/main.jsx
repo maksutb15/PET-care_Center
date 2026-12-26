@@ -4,6 +4,7 @@ import '@fontsource-variable/manrope'
 import './styles.css'
 import { PreferencesProvider, PreferenceControls, usePreferences } from './Preferences'
 import { loadWorkspace, request, session, setSession } from './api'
+import { notifyUpdates, openUpdates } from './browserSession'
 import {
   AppContext,
   Brand,
@@ -264,11 +265,11 @@ function App() {
     }
     const timer = setInterval(sync, 20000)
     window.addEventListener('focus', sync)
-    const channel = new BroadcastChannel('petcare-updates')
-    channel.onmessage = sync
+    const channel = openUpdates()
+    if (channel) channel.onmessage = sync
     return () => {
       clearInterval(timer)
-      channel.close()
+      channel?.close()
       window.removeEventListener('focus', sync)
     }
   }, [authSession, refresh])
@@ -303,9 +304,7 @@ function App() {
     (v?.owner === user?.id ? user.name : tr('Owner') + ' #' + v?.owner)
   async function mutate(fn) {
     const result = await fn()
-    const channel = new BroadcastChannel('petcare-updates')
-    channel.postMessage('changed')
-    channel.close()
+    notifyUpdates()
     await refresh()
     return result
   }
