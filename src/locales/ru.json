@@ -1,4 +1,7 @@
 {
+  "Pickup requires a future appointment.": "Заказать перевозку можно только до начала приёма.",
+  "Enter both latitude and longitude or leave both blank.": "Укажите широту и долготу или оставьте оба поля пустыми.",
+  "Ensure this value is greater than or equal to {count}.": "Введите значение не меньше {count}.",
   "Profile photo": "Фотография профиля",
   "Choose a valid profile photo.": "Выберите подходящую фотографию профиля.",
   "Halyk ePay is not enabled for this clinic.": "Для этой клиники оплата Halyk ePay не подключена.",

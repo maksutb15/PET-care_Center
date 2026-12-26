@@ -1,4 +1,7 @@
 {
+  "Pickup requires a future appointment.": "Тасымалдауға қабылдау басталғанға дейін ғана тапсырыс беруге болады.",
+  "Enter both latitude and longitude or leave both blank.": "Ендік пен бойлықты бірге көрсетіңіз немесе екі өрісті де бос қалдырыңыз.",
+  "Ensure this value is greater than or equal to {count}.": "Кемінде {count} мәнін енгізіңіз.",
   "Profile photo": "Профиль фотосы",
   "Choose a valid profile photo.": "Профиль үшін жарамды фотосуретті таңдаңыз.",
   "Halyk ePay is not enabled for this clinic.": "Бұл клиникада Halyk ePay арқылы төлеу қосылмаған.",
