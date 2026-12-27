@@ -68,6 +68,8 @@ class TransportRequest(models.Model):
     estimated_return = models.CharField(max_length=100, blank=True)
     vehicle_capacity = models.CharField(max_length=160, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.REQUESTED)
+    owner_selected = models.BooleanField(default=False)
+    driver_snapshot = models.JSONField(default=dict, blank=True, editable=False)
     assigned_driver = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="transport_jobs")
     updated_at = models.DateTimeField(auto_now=True)
 

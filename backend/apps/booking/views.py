@@ -14,6 +14,7 @@ from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
+from apps.users.drivers import DETAILS, REQUIRED, drivers_at
 from apps.clinics.models import ClinicMembership
 from apps.clinics.access import CLINIC_MANAGERS, has_clinic_role, managed_clinic_ids
 from apps.clinics.models import Clinic
@@ -221,18 +222,24 @@ class TransportViewSet(viewsets.ModelViewSet):
             next_status = data["status"]
             if next_status not in allowed.get(item.status, ()):
                 raise ValidationError({"status": "Invalid transport status transition."})
-            if item.status == TransportRequest.Status.REQUESTED:
+            if item.owner_selected:
+                if not driver:
+                    raise PermissionDenied("Only the selected driver can update this trip.")
+                if next_status == TransportRequest.Status.CONFIRMED:
+                    profile = drivers_at(clinic.pk).select_for_update().filter(pk=request.user.pk).first()
+                    if not profile or not all(getattr(profile, key).strip() for key in REQUIRED):
+                        raise ValidationError("Complete your driver profile before accepting.")
+                    item.driver_snapshot = {key: getattr(profile, key) for key in DETAILS}
+            elif item.status == TransportRequest.Status.REQUESTED:
                 if not (admin or staff):
                     raise PermissionDenied("Clinic staff approval required.")
                 if next_status == TransportRequest.Status.CONFIRMED:
                     driver_id = data.get("assigned_driver")
-                    if not driver_id or not ClinicMembership.objects.filter(
-                        user_id=driver_id, user__is_active=True,
-                        clinic=clinic, is_active=True,
-                        role=ClinicMembership.Role.TRANSPORT,
-                    ).exists():
+                    profile = drivers_at(clinic.pk).select_for_update().filter(pk=driver_id).first()
+                    if not profile:
                         raise ValidationError({"assigned_driver": "Choose an active clinic driver."})
                     item.assigned_driver_id = driver_id
+                    item.driver_snapshot = {key: getattr(profile, key) for key in DETAILS}
                     for field in ("pickup_window", "estimated_return", "vehicle_capacity"):
                         if field in data:
                             setattr(item, field, data[field])

@@ -1,6 +1,6 @@
 import Payment, { money } from './Payment'
 import TripLocation from './TripLocation'
-import { RequestTransport, TransportHistory } from './VisitActions'
+import { DriverPicker, RequestTransport, TransportHistory } from './VisitActions'
 import React, { useEffect, useState } from 'react'
 import { usePreferences } from './Preferences'
 import { emptyTrip, shiftDay, stages } from './data'
@@ -95,6 +95,7 @@ function Summary({ data, pet, petDetail, service, transport }) {
 }
 export function Booking({ transport }) {
   const { tr, formatDay, clock } = usePreferences()
+  const [driverId, setDriverId] = useState('')
   const { draft, setDraft, pets, catalogue, clinic, today, go, mutate } =
     useApp()
   const data = draft?.initialized
@@ -174,7 +175,7 @@ export function Booking({ transport }) {
     }
     setBusy(true)
     try {
-      const saved = await mutate(() => saveBooking(data, clinic, service))
+      const saved = await mutate(() => saveBooking({ ...data, driverId: Number(driverId) }, clinic, service))
       setDraft(null)
       go('/appointments/' + saved.id)
     } catch (e) {
@@ -254,7 +255,7 @@ export function Booking({ transport }) {
             </div>
             {data.withTransport ? (
               <>
-                <Badge warn>{tr('Clinic confirmation required')}</Badge>
+                <DriverPicker value={driverId} onChange={setDriverId}/>
                 <div className="fields">
                   {[
                     ['Pickup address', 'pickup'],
@@ -295,7 +296,7 @@ export function Booking({ transport }) {
                 <div className="help">
                   <strong>{tr('A request is not a confirmed trip.')}</strong>
                   <small>
-                    {tr('Our team checks vehicle capacity and assigns the driver manually. We’ll show the confirmed pickup window and return plan here.')}
+                    {tr('Your chosen driver will receive your request. We’ll show their phone and license plate after acceptance.')}
                   </small>
                 </div>
               </>
@@ -305,7 +306,7 @@ export function Booking({ transport }) {
             <ErrorText message={error} />
             <div className="between">
               <Button onClick={() => go('/book')}>{tr('Back')}</Button>
-              <Button type="submit" tone="primary" disabled={busy}>
+              <Button type="submit" tone="primary" disabled={busy || (data.withTransport && !driverId)}>
                 {tr('Confirm booking')}
               </Button>
             </div>
@@ -556,22 +557,26 @@ export function Status({ visit: v }) {
           {t && <TransportHistory events={t.history}/>}
           {t && (
             <>
-              {t.status === 'Requested' && (
+              {t.status === 'Requested' && !t.ownerSelected && (
                 <small>
                   {tr('The clinic will check capacity and confirm both journeys. Please wait for approval before preparing for pickup.')}
                 </small>
               )}
-              {t.reason && <p>{t.reason}</p>}
+              {t.reason && <Detail label={tr('Reason')}>{t.reason}</Detail>}
                 {t.staffNotes && <Detail label={tr('Trip notes')}>{t.staffNotes}</Detail>}
               <Detail label={tr('Address')}>{t.pickup}</Detail>
               {['Confirmed','Picked Up','At Clinic'].includes(t.status) && <TripLocation id={t.id} />}
-              <Detail label={t.driverId ? tr('Pickup window') : tr('Preferred pickup')}>
+              <Detail label={t.driverId && !t.ownerSelected ? tr('Pickup window') : tr('Preferred pickup')}>
                 {t.window || tr('To be agreed')}
               </Detail>
-              {t.driverId && (
+              {(t.driverId || t.driverDetails) && (
                 <>
                   <Detail label={tr('Assigned driver')}>{t.driver || tr('Driver #{id}', { id: t.driverId })}</Detail>
-                  <Detail label={tr('Estimated return')}>{t.returnTime}</Detail>
+                  {t.driverDetails?.vehicle_model && <Detail label={tr('Vehicle make and model')}>{t.driverDetails.vehicle_model}</Detail>}
+                  {t.driverDetails?.vehicle_color && <Detail label={tr('Vehicle color')}>{t.driverDetails.vehicle_color}</Detail>}
+                  {t.driverDetails?.phone && <Detail label={tr('Driver phone')}>{t.driverDetails.phone}</Detail>}
+                  {t.driverDetails?.license_plate && <Detail label={tr('License plate')}>{t.driverDetails.license_plate}</Detail>}
+                  {t.returnTime && <Detail label={tr('Estimated return')}>{t.returnTime}</Detail>}
                 </>
               )}
             </>
@@ -603,7 +608,7 @@ export function Status({ visit: v }) {
                     {i > stage
                       ? tr('Not started')
                       : i === stage && stage === 0
-                        ? tr('Pending review')
+                        ? tr(t.ownerSelected ? 'Waiting for the driver’s response' : 'Pending review')
                         : i === stage
                           ? tr('Current stage')
                           : tr('Completed')}

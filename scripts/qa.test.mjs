@@ -65,3 +65,29 @@ test('Booking screen handles missing pets and services',()=>{
   assert.match(draw(h(Booking)),/Milo/)
 })
 
+
+test('Owner sees a direct request and the accepted vehicle on the same visit', () => {
+  const visit = {id:'1',petId:'p1',date:'2027-01-04',time:'10:00',service:'Exam',price:'0',
+    status:'Confirmed', startsAt:'2027-01-04T05:00:00Z'}
+  const transport = {id:3, status:'Requested', ownerSelected:true, driverId:2, driver:'Jordan Demo',
+    pickup:'Demo Street', driverDetails:{vehicle_model:'Demo car',vehicle_color:'Blue'}}
+  const render = () => draw(h(Status,{visit:{...visit,transport}}))
+  assert.match(render(),/Waiting for the driver’s response/)
+  assert.doesNotMatch(render(),/Driver phone|License plate|Awaiting clinic review/)
+  transport.status = 'Confirmed'
+  Object.assign(transport.driverDetails,{phone:'0000000000',license_plate:'TEST101'})
+  assert.match(render(),/TEST101/)
+  assert.match(render(),/0000000000/)
+  assert.match(render(),/Demo car/)
+  transport.status = 'Rejected'
+  transport.reason = 'Vehicle unavailable'
+  assert.match(render(),/Vehicle unavailable/)
+})
+
+test('Booking offers a driver picker with transport enabled', () => {
+  const draft = {startsAt:'2027-01-04T05:00:00Z',time:'10:00'}
+  const form = draw(h(Booking,{transport:true}),{draft})
+  assert.match(form,/Which driver would you like to choose/)
+  assert.match(form,/name="driver_id"/)
+  assert.doesNotMatch(draw(h(Booking,{transport:true}),{draft:{...draft,withTransport:false}}),/name="driver_id"/)
+})

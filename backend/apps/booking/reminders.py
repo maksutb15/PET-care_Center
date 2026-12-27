@@ -24,10 +24,14 @@ class RemindersView(APIView):
         for item in appointments:
             transport = getattr(item, 'transport', None)
             driver = transport.assigned_driver if transport else None
+            name = f"{driver.first_name} {driver.last_name}".strip() if driver else None
+            if transport and transport.driver_snapshot:
+                snapshot = transport.driver_snapshot
+                name = f"{snapshot['first_name']} {snapshot['last_name']}".strip()
             row = {'type': 'appointment', 'appointment': item.pk, 'starts_at': item.starts_at,
                    'pet_name': item.pet.name, 'service_name': item.service.name,
                    'pickup_address': transport.pickup_address if transport else None,
-                   'driver_name': f'{driver.first_name} {driver.last_name}'.strip() if driver else None,
+                   'driver_name': name,
                    'transport_status': transport.status if transport else None}
             result.append(row)
             if transport and transport.status == TransportRequest.Status.CONFIRMED:

@@ -38,6 +38,7 @@ def invalid_code():
 
 
 class MailStatus(serializers.Serializer):
+    open_team_registration = serializers.BooleanField(required=False)
     email_codes = serializers.BooleanField()
     local_mailpit = serializers.BooleanField(required=False)
     clinics = RecoveryContact(many=True, required=False)
@@ -50,6 +51,8 @@ class MailStatusView(APIView):
     @extend_schema(responses=MailStatus)
     def get(self, request):
         data = {"email_codes": mail_enabled()}
+        if settings.OPEN_TEAM_REGISTRATION:
+            data["open_team_registration"] = True
         if settings.PETCARE_MAILPIT_INBOX and settings.PETCARE_LOCAL_MAIL:
             data["local_mailpit"] = True
         if not data["email_codes"]:

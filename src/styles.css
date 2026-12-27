@@ -930,3 +930,10 @@
 
 .halyk-demo { gap: .35rem; margin-block: .75rem; }
 .halyk-demo a { color: var(--accent, currentColor); text-decoration: underline; text-underline-offset: .15em; }
+
+.trip-notification {
+  position: sticky;
+  top: 12px;
+  z-index: 5;
+  box-shadow: 0 4px 16px #123e3620;
+}
