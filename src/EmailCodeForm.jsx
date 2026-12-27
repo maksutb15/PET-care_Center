@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { authenticate, request, list } from './api'
+import { authenticate, request } from './api'
 import { Badge, Button, ErrorText, Field, useApp } from './ui'
 import { AdministratorCodeForm, RecoverySupport } from './RecoverySupport'
 
@@ -19,14 +19,14 @@ export default function EmailCodeForm({ register, teamRole, onRegistered, tr = t
   const [mailStatus, setMailStatus] = useState(null)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    if (register && !onLoopback) return
+    if (register && !teamRole && !onLoopback) return
     const controller = new AbortController()
     setError('')
     request('auth/mail-status/', { token: null, signal: controller.signal })
       .then(result => {if (!controller.signal.aborted) setMailStatus(result)})
       .catch(err => { if (!controller.signal.aborted && !register) setError(err.message) })
     return () => controller.abort()
-  }, [register, attempt])
+  }, [register, teamRole, attempt])
   const signInPath = teamRole === 'clinic_staff' ? '/clinic/login' : teamRole === 'clinic_transport' ? '/driver/login' : '/login'
   const [created, setCreated] = useState(false)
   const verifying = step === 'verify'
@@ -45,16 +45,13 @@ export default function EmailCodeForm({ register, teamRole, onRegistered, tr = t
       if (register) {
         const [first_name, ...surname] = name.trim().split(/\s+/)
         const body = { email: address, first_name, last_name: surname.join(' '), password }
+        if (teamRole) body.team_role = teamRole
         if (confirm) body.code = code
         const result = created ? {} : await post('auth/register/', body)
         if (!result.code_required) {
           setCreated(true)
           const next = await authenticate(address, password)
-          if (teamRole) {
-            const clinics = await list('clinics/', next.token)
-            const clinic = clinics.find(c => c.is_active)
-            if (!clinic) throw Error(tr('No active clinic is available.'))
-            await request('clinics/' + clinic.id + '/request-access/', { token: next.token, method: 'POST', body: { role: teamRole } })
+          if (teamRole && next.user.role === 'owner') {
             setPassword('')
             setStep('pending')
             return
@@ -108,7 +105,7 @@ export default function EmailCodeForm({ register, teamRole, onRegistered, tr = t
           autoComplete="new-password" minLength={8} onChange={e => setPassword(e.target.value)} required />}
         {!register && verifying && <Field label={tr('Confirm new password')} type="password" value={repeat}
           autoComplete="new-password" onChange={e => setRepeat(e.target.value)} required />}
-        {register && !verifying && !onRegistered && <p>{tr(teamRole ? 'Your clinic administrator will review this request. No invitation code is needed.' : 'Register to manage your pets and book a visit.')}</p>}
+        {register && !verifying && !onRegistered && <p>{tr(teamRole && mailStatus?.open_team_registration ? 'Test clinic access starts after registration.' : teamRole ? 'Your clinic administrator will review this request. No invitation code is needed.' : 'Register to manage your pets and book a visit.')}</p>}
         <ErrorText message={error} />
         {notice && <p role="status">{notice}</p>}
         <Button type="submit" tone="primary" disabled={busy}>{tr(verifying ? (register ? 'Verify and sign in' : 'Save new password') : register ? 'Create account' : 'Send code')}</Button>

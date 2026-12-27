@@ -103,6 +103,6 @@ export function Steps({ active }) {
 }
 export const tripLabel = (t) =>
   t?.status === 'Requested'
-    ? 'Awaiting clinic review'
+    ? (t.ownerSelected ? 'Waiting for the driver’s response' : 'Awaiting clinic review')
     : t?.status || 'No transport'
 export { isActive } from './data'

@@ -27,6 +27,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "development-only-unsafe-key-change-me")
 
 # SECURITY WARNING: don't run with debug turned on in production!
+# Only local test settings may opt in.
+OPEN_TEAM_REGISTRATION = False
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
 
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
@@ -224,7 +226,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
 }
 
-SPECTACULAR_SETTINGS = {"TITLE": "PetCareCenter API", "VERSION": "1.0.0", "COMPONENT_SPLIT_REQUEST": True, "ENUM_NAME_OVERRIDES": {"ClinicMembershipRoleEnum": "apps.clinics.models.ClinicMembership.Role", "OrderStatusEnum": "apps.pharmacy.models.Order.Status", "PaymentStatusEnum": "apps.payments.models.Payment.Status", "WebhookStatusEnum": ["paid", "failed", "cancelled"], "AppointmentStatusEnum": "apps.booking.statuses.AppointmentStatus.choices", "TransportStatusEnum": "apps.booking.statuses.TransportStatus.choices"}}
+SPECTACULAR_SETTINGS = {"TITLE": "PetCareCenter API", "VERSION": "1.0.0", "COMPONENT_SPLIT_REQUEST": True, "ENUM_NAME_OVERRIDES": {"TeamRoleEnum": ["clinic_staff", "clinic_transport"], "ClinicMembershipRoleEnum": "apps.clinics.models.ClinicMembership.Role", "OrderStatusEnum": "apps.pharmacy.models.Order.Status", "PaymentStatusEnum": "apps.payments.models.Payment.Status", "WebhookStatusEnum": ["paid", "failed", "cancelled"], "AppointmentStatusEnum": "apps.booking.statuses.AppointmentStatus.choices", "TransportStatusEnum": "apps.booking.statuses.TransportStatus.choices"}}
 
 PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "mock")
 PAYMENT_WEBHOOK_SECRET = os.environ.get("PAYMENT_WEBHOOK_SECRET", "")

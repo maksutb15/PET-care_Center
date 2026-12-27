@@ -31,7 +31,7 @@ export function Clinic() {
     (v) => v.date === scheduleDay && v.status !== 'Cancelled',
   )
   const trips = visits.filter((v) => isActive(v) && v.transport),
-    pending = trips.filter((v) => v.transport.status === 'Requested'),
+    pending = trips.filter((v) => v.transport.status === 'Requested' && !v.transport.ownerSelected),
     first = pending[0]
   const metrics = [
     [
@@ -112,15 +112,15 @@ export function Clinic() {
                   </td>
                   <td>{tr(v.service)}</td>
                   <td>
-                    <Badge warn={v.transport?.status === 'Requested'}>
-                      {v.transport?.status === 'Requested'
+                    <Badge warn={v.transport?.status === 'Requested' && !v.transport.ownerSelected}>
+                      {v.transport?.status === 'Requested' && !v.transport.ownerSelected
                         ? tr('Needs review')
                         : tr(tripLabel(v.transport))}
                     </Badge>
                   </td>
                   <td>
                     <Button onClick={() => go('/admin/review/' + v.id)}>
-                      {v.transport?.status === 'Requested'
+                      {v.transport?.status === 'Requested' && !v.transport.ownerSelected
                         ? tr('Review')
                         : tr('Details')}
                     </Button>
@@ -230,7 +230,7 @@ export function Review({ visit: v }) {
         <Button onClick={() => go('/admin')}>{tr('Back to clinic')}</Button>
       </>
     )
-  const requested = t?.status === 'Requested' && v.status !== 'Cancelled',
+  const requested = t?.status === 'Requested' && !t.ownerSelected && v.status !== 'Cancelled',
     step = t ? stages.indexOf(t.status) : -1
   const appointment = (
     <Card>
@@ -265,7 +265,7 @@ export function Review({ visit: v }) {
       {t && (
         <>
           <Card className={requested ? 'warm notice' : 'mint notice'}>
-            <h2>{requested ? tr('Pending transport review') : tr(t.status)}</h2>
+            <h2>{requested ? tr('Pending transport review') : tr(tripLabel(t))}</h2>
             <small>
               {requested
                 ? (v.status === 'Confirmed'
@@ -293,7 +293,8 @@ export function Review({ visit: v }) {
               <small>
                 {t.notes || pet?.notes || tr('No special instructions.')}
               </small>
-              {t.status !== 'Rejected' && t.status !== 'Cancelled' && (
+              {t.ownerSelected && <Detail label={tr('Assigned driver')}>{t.driver}</Detail>}
+              {!t.ownerSelected && t.status !== 'Rejected' && t.status !== 'Cancelled' && (
                 <div className="fields">
                   {[
                     ['Assigned driver', 'driver'],
@@ -331,10 +332,10 @@ export function Review({ visit: v }) {
                   )}
                 </div>
               )}
-              <small>
+              {!t.ownerSelected && <small>
                 {tr('Pickup and return are assigned manually. Times are estimates; update the owner if the plan changes.')}
-              </small>
-              {(requested || (user.apiRole==='admin' && step>0 && step<stages.length-1)) && <Field label={tr('Trip notes visible to the pet owner')}><textarea value={staffNotes} onChange={e=>setStaffNotes(e.target.value)}/></Field>}
+              </small>}
+              {(requested || (!t.ownerSelected && user.apiRole==='admin' && step>0 && step<stages.length-1)) && <Field label={tr('Trip notes visible to the pet owner')}><textarea value={staffNotes} onChange={e=>setStaffNotes(e.target.value)}/></Field>}
               <TransportHistory events={t.history}/>
               {requested ? (
                 <div className="row actions">
@@ -350,7 +351,7 @@ export function Review({ visit: v }) {
                     {tr('Reject request')}
                   </Button>
                 </div>
-              ) : user.apiRole === 'admin' &&
+              ) : !t.ownerSelected && user.apiRole === 'admin' &&
                 v.status !== 'Cancelled' &&
                 step > 0 &&
                 step < stages.length - 1 ? (

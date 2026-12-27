@@ -21,7 +21,40 @@ export function TransportHistory({ events }) {
   </ol></details>
 }
 
+export function DriverPicker({ value, onChange }) {
+  const { clinic } = useApp()
+  const { tr } = usePreferences()
+  const [drivers, setDrivers] = useState(null)
+  const [attempt, setAttempt] = useState(0)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const controller = new AbortController()
+    setDrivers(null)
+    setError('')
+    onChange('')
+    request('clinics/' + clinic.id + '/transport-drivers/', { signal: controller.signal })
+      .then(rows => { if (!controller.signal.aborted) setDrivers(rows) })
+      .catch(err => { if (!controller.signal.aborted) setError(err.message) })
+    return () => controller.abort()
+  }, [clinic.id, attempt, onChange])
+  return <div className="stack">
+    <Field label={tr('Which driver would you like to choose?')}>
+      <select name="driver_id" required value={value} onChange={e => onChange(e.target.value)}>
+        <option value="">{tr('Choose a driver')}</option>
+        {drivers?.map(d => <option key={d.id} value={d.id}>
+          {d.first_name} {d.last_name} · {d.vehicle_model} · {d.vehicle_color}
+        </option>)}
+      </select>
+    </Field>
+    <ErrorText message={error}/>
+    {!error && !drivers && <small role="status">{tr('Loading…')}</small>}
+    {drivers?.length === 0 && <p role="status">{tr('No drivers are available. You can still book a visit without transport.')}</p>}
+    <Button onClick={() => setAttempt(n => n + 1)}>{tr('Refresh')}</Button>
+  </div>
+}
+
 export function RequestTransport({ visit }) {
+  const [driverId, setDriverId] = useState('')
   const { tr } = usePreferences()
   const { mutate } = useApp()
   const [open, setOpen] = useState(false)
@@ -34,7 +67,7 @@ export function RequestTransport({ visit }) {
     setBusy(true)
     setError('')
     try {
-      await mutate(() => request('transport/', { method: 'POST', body: { ...body, appointment: visit.id } }))
+      await mutate(() => request('transport/', { method: 'POST', body: { ...body, appointment: visit.id, driver_id: Number(driverId) } }))
       setOpen(false)
     } catch (err) { setError(err.message) }
     finally { setBusy(false) }
@@ -43,6 +76,7 @@ export function RequestTransport({ visit }) {
     <Button onClick={() => {setOpen(true); setError('')}}>{tr('Request pickup & return')}</Button>
     {open && <Modal title={tr('Request pickup & return')} onClose={() => !busy && setOpen(false)}>
       <form className="stack" onSubmit={submit}>
+        <DriverPicker value={driverId} onChange={setDriverId}/>
         <Field label={tr('Pickup address')} name="pickup_address" maxLength={255} required/>
         <Field label={tr('Return address')} name="return_address" maxLength={255} required/>
         <Field label={tr('Contact number')} name="contact_phone" type="tel" maxLength={40} required/>
@@ -55,7 +89,7 @@ export function RequestTransport({ visit }) {
             return <Field key={label} label={tr(label)} name={leg+'_'+axis} type="number" step=".000001" min={-limit} max={limit}/>
           }))}
         </div>
-        <ErrorText message={error}/><Button type="submit" tone="primary" disabled={busy}>{tr('Request pickup & return')}</Button>
+        <ErrorText message={error}/><Button type="submit" tone="primary" disabled={busy || !driverId}>{tr('Request pickup & return')}</Button>
       </form>
     </Modal>}
   </>

@@ -44,7 +44,7 @@ export function Team() {
       </Card>
     </div>
     <ErrorText message={error} />
-    <Card><h2>{tr('Team members')}</h2><p>{tr('Review the email and role before activating a team member. New requests appear here with inactive access.')}</p><div className="table-wrap"><table><thead><tr><th>{tr("Email")}</th><th>{tr("Role")}</th><th>{tr("Access")}</th></tr></thead><tbody>
+    <Card><h2>{tr('Team members')}</h2><p>{tr('Check inactive accounts individually. Some may have been disabled by an administrator.')}</p><div className="table-wrap"><table><thead><tr><th>{tr("Email")}</th><th>{tr("Role")}</th><th>{tr("Access")}</th></tr></thead><tbody>
       {members.map(m => <tr key={m.id}><td>{m.user_email}{m.user === user.id ? ' (you)' : ''}</td><td><select aria-label={`Role for ${m.user_email}`} value={m.role} disabled={busy || m.user === user.id} onChange={e => change(m, { role: e.target.value })}>{Object.entries(roleLabels).map(([v, label]) => <option key={v} value={v}>{tr(label)}</option>)}</select></td><td><Button disabled={busy || m.user === user.id} onClick={() => change(m, { is_active: !m.is_active })}>{tr(m.is_active ? 'Deactivate access' : 'Activate access')}</Button></td></tr>)}
     </tbody></table></div></Card>
     <Card><h2>{tr('Invitation history')}</h2>{invitations.length === 0 ? <p>{tr('No invitations yet.')}</p> : <div className="table-wrap"><table>

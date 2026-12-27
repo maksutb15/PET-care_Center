@@ -163,7 +163,7 @@ export async function loadWorkspace({ token }) {
     .map((v) => {
       const t = byVisit.get(v.id),
         start = new Date(v.starts_at),
-        driver = drivers.find((d) => d.id === t?.assigned_driver)
+        driver = t?.driver || drivers.find((d) => d.id === t?.assigned_driver)
       return {
         id: String(v.id),
         owner: v.owner,
@@ -198,6 +198,8 @@ export async function loadWorkspace({ token }) {
               window: t.pickup_window || t.preferred_pickup,
               preferred: t.preferred_pickup,
               driverId: t.assigned_driver,
+              ownerSelected: t.owner_selected,
+              driverDetails: t.driver,
               driver: driver
                 ? [driver.first_name, driver.last_name].join(' ')
                 : '',
@@ -245,6 +247,7 @@ export async function saveBooking(data, clinic, service) {
   }
   if (data.withTransport)
     body.transport = {
+      driver_id: data.driverId,
       ...Object.fromEntries(['pickup_latitude','pickup_longitude','return_latitude','return_longitude'].filter(k=>data.trip[k]?.trim()).map(k=>[k,data.trip[k].trim()])),
       pickup_address: data.trip.pickup.trim(),
       return_address: data.trip.destination.trim(),

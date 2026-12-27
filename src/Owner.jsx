@@ -77,8 +77,8 @@ export function Overview() {
               <Detail label={tr('Pickup & return')}>
                 {tr(tripLabel(next.transport))}
               </Detail>
-              {next.transport?.status === 'Confirmed' && (
-                <Detail label={tr('Pickup window')}>{next.transport.window}</Detail>
+              {next.transport?.status === 'Confirmed' && next.transport.window && (
+                <Detail label={tr(next.transport.ownerSelected ? 'Preferred pickup' : 'Pickup window')}>{next.transport.window}</Detail>
               )}
               <Button onClick={() => go('/appointments/' + next.id)}>
                 {tr('View appointment')}

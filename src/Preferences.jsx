@@ -6,6 +6,8 @@ const languages = { en: 'English', ru: 'Русский', kk: 'Қазақша' }
 const dictionaries = { en: {}, ru, kk }
 const locales = { en: 'en-GB', ru: 'ru-RU', kk: 'kk-KZ' }
 const fieldLabels = {
+  driver_id: 'Assigned driver', phone: 'Driver phone', vehicle_model: 'Vehicle make and model',
+  vehicle_color: 'Vehicle color', license_plate: 'License plate',
   pickup_latitude: 'Pickup latitude (optional)', pickup_longitude: 'Pickup longitude (optional)',
   return_latitude: 'Return latitude (optional)', return_longitude: 'Return longitude (optional)',
   email: 'Email', password: 'Password', first_name: 'Full name', last_name: 'Full name',

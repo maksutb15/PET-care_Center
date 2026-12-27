@@ -547,6 +547,118 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           description: ''
+  /api/auth/driver-profile/:
+    get:
+      operationId: auth_driver_profile_retrieve
+      tags:
+      - auth
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverProfile'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+    patch:
+      operationId: auth_driver_profile_partial_update
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDriverProfileRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDriverProfileRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDriverProfileRequest'
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverProfile'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
   /api/auth/login/:
     post:
       operationId: auth_login_create
@@ -1855,6 +1967,66 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SlotResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/clinics/{id}/transport-drivers/:
+    get:
+      operationId: clinics_transport_drivers_list
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this Clinic.
+        required: true
+      tags:
+      - clinics
+      security:
+      - tokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DriverListing'
           description: ''
         '400':
           content:
@@ -6807,6 +6979,59 @@ components:
       - next_appointments
       - pending_transport
       - upcoming_appointments
+    DriverListing:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        first_name:
+          type: string
+          readOnly: true
+          title: User full name
+        last_name:
+          type: string
+          readOnly: true
+          title: User_last_name
+        vehicle_model:
+          type: string
+          readOnly: true
+        vehicle_color:
+          type: string
+          readOnly: true
+      required:
+      - first_name
+      - id
+      - last_name
+      - vehicle_color
+      - vehicle_model
+    DriverProfile:
+      type: object
+      properties:
+        first_name:
+          type: string
+          title: User full name
+          maxLength: 100
+        last_name:
+          type: string
+          title: User_last_name
+          maxLength: 150
+        vehicle_model:
+          type: string
+          maxLength: 120
+        vehicle_color:
+          type: string
+          maxLength: 60
+        phone:
+          type: string
+          maxLength: 40
+        license_plate:
+          type: string
+          maxLength: 32
+        accepting_requests:
+          type: boolean
+      required:
+      - first_name
     DriverSummary:
       type: object
       properties:
@@ -7104,6 +7329,8 @@ components:
     MailStatus:
       type: object
       properties:
+        open_team_registration:
+          type: boolean
         email_codes:
           type: boolean
         local_mailpit:
@@ -7696,6 +7923,32 @@ components:
         is_active:
           type: boolean
           title: Active status
+    PatchedDriverProfileRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          title: User full name
+          maxLength: 100
+        last_name:
+          type: string
+          title: User_last_name
+          maxLength: 150
+        vehicle_model:
+          type: string
+          maxLength: 120
+        vehicle_color:
+          type: string
+          maxLength: 60
+        phone:
+          type: string
+          maxLength: 40
+        license_plate:
+          type: string
+          maxLength: 32
+        accepting_requests:
+          type: boolean
     PatchedPetRequest:
       type: object
       properties:
@@ -8335,6 +8588,14 @@ components:
           writeOnly: true
           minLength: 1
           pattern: ^[0-9]{6}$
+        team_role:
+          allOf:
+          - $ref: '#/components/schemas/TeamRoleEnum'
+          writeOnly: true
+        clinic_id:
+          type: integer
+          minimum: 1
+          writeOnly: true
       required:
       - email
       - first_name
@@ -8559,14 +8820,7 @@ components:
           type: boolean
       required:
       - active
-    TeamRoleRequestRequest:
-      type: object
-      properties:
-        role:
-          $ref: '#/components/schemas/TeamRoleRequestRoleEnum'
-      required:
-      - role
-    TeamRoleRequestRoleEnum:
+    TeamRoleEnum:
       enum:
       - clinic_staff
       - clinic_transport
@@ -8574,6 +8828,13 @@ components:
       description: |-
         * `clinic_staff` - clinic_staff
         * `clinic_transport` - clinic_transport
+    TeamRoleRequestRequest:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/TeamRoleEnum'
+      required:
+      - role
     Transport:
       type: object
       properties:
@@ -8588,6 +8849,14 @@ components:
         contact_phone:
           type: string
           maxLength: 40
+        driver:
+          allOf:
+          - $ref: '#/components/schemas/TripDriver'
+          nullable: true
+          readOnly: true
+        owner_selected:
+          type: boolean
+          readOnly: true
         pet_name:
           type: string
           readOnly: true
@@ -8674,9 +8943,11 @@ components:
       - clinic
       - clinic_address
       - contact_phone
+      - driver
       - estimated_return
       - history
       - id
+      - owner_selected
       - pet_name
       - pet_size
       - pickup_address
@@ -8748,6 +9019,10 @@ components:
     TransportInputRequest:
       type: object
       properties:
+        driver_id:
+          type: integer
+          minimum: 1
+          writeOnly: true
         pickup_latitude:
           type: string
           format: decimal
@@ -8801,6 +9076,10 @@ components:
           type: string
           minLength: 1
           maxLength: 40
+        driver_id:
+          type: integer
+          minimum: 1
+          writeOnly: true
         handling_notes:
           type: string
         return_address:
@@ -8866,6 +9145,36 @@ components:
       - id
       - pickup_address
       - status
+    TripDriver:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        first_name:
+          type: string
+          readOnly: true
+          title: User full name
+        last_name:
+          type: string
+          readOnly: true
+          title: User_last_name
+        vehicle_model:
+          type: string
+          readOnly: true
+        vehicle_color:
+          type: string
+          readOnly: true
+        phone:
+          type: string
+        license_plate:
+          type: string
+      required:
+      - first_name
+      - id
+      - last_name
+      - vehicle_color
+      - vehicle_model
     TypeEnum:
       enum:
       - appointment

@@ -1,4 +1,6 @@
 from datetime import datetime
+from drf_spectacular.utils import extend_schema_field
+from apps.users.drivers import DriverListing, drivers_at
 from apps.core.contracts import TransportSummary
 from .availability import ensure_slot_available
 from apps.core.exceptions import SlotConflict
@@ -48,7 +50,21 @@ def validate_trip_coordinates(attrs):
         raise serializers.ValidationError(errors)
 
 
+def create_transport(appointment, data):
+    """Both booking paths validate availability in the transaction that saves the trip."""
+    driver_id = data.pop("driver_id", None)
+    if driver_id is not None:
+        driver = drivers_at(appointment.clinic_id, available=True).select_for_update().filter(pk=driver_id).first()
+        if not driver:
+            raise serializers.ValidationError({"driver_id": "This driver is no longer available."})
+        if not data.get("contact_phone"):
+            raise serializers.ValidationError({"contact_phone": "Contact number is required."})
+        data.update(assigned_driver=driver, owner_selected=True)
+    return TransportRequest.objects.create(appointment=appointment, **data)
+
+
 class TransportInputSerializer(serializers.Serializer):
+    driver_id = serializers.IntegerField(min_value=1, required=False, write_only=True)
     pickup_latitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-90, max_value=90, required=False, allow_null=True)
     pickup_longitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-180, max_value=180, required=False, allow_null=True)
     return_latitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-90, max_value=90, required=False, allow_null=True)
@@ -126,7 +142,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
                 validated_data["price_snapshot"] = Service.objects.get(pk=validated_data["service"].pk).price
                 appointment = Appointment.objects.create(**validated_data)
                 if transport is not None:
-                    TransportRequest.objects.create(appointment=appointment, **transport)
+                    create_transport(appointment, transport)
                 return appointment
         except IntegrityError:
             raise SlotConflict()
@@ -163,7 +179,26 @@ class TransportAdvanceSerializer(serializers.Serializer):
         return attrs
 
 
+class TripDriver(DriverListing):
+    phone = serializers.CharField(required=False)
+    license_plate = serializers.CharField(required=False)
+
+    class Meta(DriverListing.Meta):
+        fields = (*DriverListing.Meta.fields, "phone", "license_plate")
+
+
 class TransportSerializer(serializers.ModelSerializer):
+    driver_id = serializers.IntegerField(min_value=1, required=False, write_only=True)
+    driver = serializers.SerializerMethodField()
+
+    @extend_schema_field(TripDriver(allow_null=True))
+    def get_driver(self, obj):
+        if obj.driver_snapshot:
+            return obj.driver_snapshot
+        if obj.assigned_driver_id:
+            return DriverListing(obj.assigned_driver).data
+        return None
+
     pet_name = serializers.CharField(source="appointment.pet.name", read_only=True)
     pet_size = serializers.CharField(source="appointment.pet.size", read_only=True)
     starts_at = serializers.DateTimeField(source="appointment.starts_at", read_only=True)
@@ -201,14 +236,14 @@ class TransportSerializer(serializers.ModelSerializer):
     class Meta:
         model = TransportRequest
         fields = [
-            "id", "appointment", "pickup_address", "contact_phone",
+            "id", "appointment", "pickup_address", "contact_phone", "driver_id", "driver", "owner_selected",
             "pet_name", "pet_size", "starts_at", "appointment_status", "clinic", "clinic_address",
             "handling_notes", "status", "assigned_driver", "updated_at",
             "return_address", "staff_notes", "rejection_reason", "history",
             "preferred_pickup", "pickup_window", "estimated_return", "vehicle_capacity",
             "pickup_latitude", "pickup_longitude", "return_latitude", "return_longitude",
         ]
-        read_only_fields = ["id", "status", "assigned_driver", "updated_at", "staff_notes", "rejection_reason", "history",
+        read_only_fields = ["id", "status", "assigned_driver", "owner_selected", "updated_at", "staff_notes", "rejection_reason", "history",
                             "pickup_window", "estimated_return", "vehicle_capacity"]
 
     def validate_appointment(self, appointment):
@@ -232,7 +267,7 @@ class TransportSerializer(serializers.ModelSerializer):
                     validated_data["appointment"] = self.validate_appointment(current)
                 except serializers.ValidationError as exc:
                     raise serializers.ValidationError({"appointment": exc.detail}) from exc
-                return TransportRequest.objects.create(**validated_data)
+                return create_transport(validated_data.pop("appointment"), validated_data)
         except IntegrityError:
             raise serializers.ValidationError({"appointment": "Transport request already exists."})
 

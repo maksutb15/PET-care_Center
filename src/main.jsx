@@ -96,7 +96,7 @@ function Shell({ children, section }) {
   const notifications = visits.filter(
     (v) =>
       isActive(v) &&
-      (staff ? v.transport?.status === 'Requested' : v.date >= today),
+      (staff ? v.transport?.status === 'Requested' && !v.transport.ownerSelected : v.date >= today),
   )
   return (
     <div className="shell">
@@ -225,6 +225,8 @@ function App() {
     [draft, setDraft] = useState(null)
   const [loadError, setLoadError] = useState('')
   const version = useRef(0)
+  const [acceptedVisit, setAcceptedVisit] = useState(null)
+  const previous = useRef(null)
   const user = db?.user || authSession?.user
   const refresh = useCallback(async () => {
     const current = session()
@@ -233,6 +235,13 @@ function App() {
     try {
       const data = await loadWorkspace(current)
       if (seq === version.current && session()?.token === current.token) {
+        if (data.user.role === 'owner' && previous.current?.user.id === data.user.id) {
+          const pending = new Set(previous.current.trips.filter(t => t.status === 'requested').map(t => t.id))
+          const accepted = data.trips.find(t => pending.has(t.id) &&
+            ['confirmed', 'picked_up', 'at_clinic', 'returned'].includes(t.status))
+          if (accepted) setAcceptedVisit(accepted.appointment)
+        }
+        previous.current = data
         setDb(data)
         setLoadError('')
       }
@@ -264,11 +273,30 @@ function App() {
       if (!document.hidden) refresh()
     }
     const timer = setInterval(sync, 20000)
+    // Poll only pending requests between full refreshes when sockets are unavailable.
+    let checking = false
+    const inbox = setInterval(async () => {
+      const last = previous.current
+      const role = last?.user.role
+      if (role !== 'driver' && role !== 'owner') return
+      const known = last.trips.filter(t => t.status === 'requested').length
+      if (role === 'owner' && !known) return
+      if (checking || document.hidden) return
+      checking = true
+      try {
+        const page = await request('transport/?status=requested&page_size=1&clinic=' + last.clinic.id, {
+          token: authSession.token,
+        })
+        if (session()?.token === authSession.token && page.count !== known) sync()
+      } catch { /* The regular refresh handles connectivity and expired sessions. */ }
+      finally { checking = false }
+    }, 4000)
     window.addEventListener('focus', sync)
     const channel = openUpdates()
     if (channel) channel.onmessage = sync
     return () => {
       clearInterval(timer)
+      clearInterval(inbox)
       channel?.close()
       window.removeEventListener('focus', sync)
     }
@@ -309,6 +337,8 @@ function App() {
     return result
   }
   function login(next) {
+    previous.current = null
+    setAcceptedVisit(null)
     setSession(next)
     setDb(null)
     setLoadError('')
@@ -326,6 +356,8 @@ function App() {
       }
     }
     ++version.current
+    previous.current = null
+    setAcceptedVisit(null)
     setSession(null)
     setAuthSession(null)
     setDb(null)
@@ -399,7 +431,15 @@ function App() {
           <Button onClick={() => go(fallback)}>{tr('Back to overview')}</Button>
         </>
       )
-    screen = <Shell section={section}>{screen}</Shell>
+    screen = <Shell section={section}>
+      {!staff && !driver && acceptedVisit && <section role="status" className="card mint between trip-notification">
+        <Button onClick={() => { go('/appointments/' + acceptedVisit); setAcceptedVisit(null) }}>
+          {tr('Transport request accepted')}
+        </Button>
+        <Button aria-label={tr('Close')} onClick={() => setAcceptedVisit(null)}>×</Button>
+      </section>}
+      {screen}
+    </Shell>
   }
   return (
     <AppContext.Provider

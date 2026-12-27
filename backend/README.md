@@ -25,7 +25,7 @@ Default local API prefix: `/api/`.
 
 ## Accounts and roles
 
-All people sign up through `/api/auth/register/`. Accounts do **not** select a clinic role at registration. Clinic administrators invite users, who accept a one-time invitation once registered with the invited email. Memberships store `clinic_admin`, `clinic_staff` or `clinic_transport`.
+Owners register at `/api/auth/register/`. Staff and driver registration uses `team_role` and requires Team approval by default. The existing administrator invitation workflow remains available. Only administrators can grant administrative access.
 
 Bootstrap the first clinic and its administrator in Django Admin (or create a clinic with your superuser via API). Admin login: `/admin/`.
 
@@ -60,6 +60,30 @@ For authenticated requests: `Authorization: Token <token>`.
 | `/api/transport/{id}/advance/` | POST | Approve/assign driver or update journey status |
 
 Transport status flow: `requested → confirmed → picked_up → at_clinic → returned` (or `requested → rejected`).
+
+## Driver selection
+
+Apply both migrations with `python manage.py migrate`. The API and the React site share the following workflow.
+
+1. For staff and drivers, send `team_role` equal to `clinic_staff` or `clinic_transport` to `POST /api/auth/register/`. Include it again with the email code if prompted. The optional `clinic_id` defaults to the first active clinic by ID. Log in after a 201 response. An inactive membership has no clinic permissions.
+2. Only on a disposable database containing fictional records, use `DJANGO_SETTINGS_MODULE=settings.local`, `PETCARE_TEST_DATA=1` and `OPEN_TEAM_REGISTRATION=1` together to activate **new** memberships on registration. Unset `OPEN_TEAM_REGISTRATION` and restart to restore approval. Production settings keep the feature disabled. Run `python manage.py review_team_access` to list inactive staff and driver memberships. The historical flag cannot distinguish pending requests from revoked access. Check each with the clinic administrator before any activation.
+3. Drivers use `GET` and `PATCH /api/auth/driver-profile/`. Supply `first_name`, `last_name`, `phone`, `vehicle_model` (make and model together), `vehicle_color`, `license_plate` and `accepting_requests`. All six strings must be populated to opt in. Opting out stops new offers and preserves existing trips.
+4. Authenticated owners call `GET /api/clinics/{id}/transport-drivers/`. The array contains eligible drivers with user ID, names, vehicle model and color. If the array is empty, retry or omit transport from the booking.
+5. Send the following object as `transport` in `POST /api/appointments/`. To request a ride later, send it directly to `POST /api/transport/` with an additional `appointment` ID.
+
+```json
+{
+  "driver_id": 12,
+  "pickup_address": "24 Demo St",
+  "return_address": "25 Demo St",
+  "contact_phone": "0000000000",
+  "handling_notes": "Use a harness"
+}
+```
+
+The server rechecks availability in the booking transaction. A stale choice returns 400. The selected driver alone can post `{"status":"confirmed"}` or `{"status":"rejected","rejection_reason":"No space"}` to `/api/transport/{id}/advance/`. A rejection leaves the appointment booked. The driver records `picked_up`, `at_clinic` and `returned` in order. Requests without a driver ID retain the legacy clinic review workflow.
+
+Read `GET /api/transport/` for the paginated list. A direct request has `owner_selected: true`. The `driver` object initially contains the public listing. On acceptance the server freezes the profile including `phone` and `license_plate`. These fields stay absent on declined requests. A legacy unassigned trip has `driver: null`. Clients can refresh REST data after a transport socket event.
 
 ## Redis cache
 
@@ -124,7 +148,7 @@ Example transport request:
 {"appointment": 1, "pickup_address": "Example address", "contact_phone": "+77000000000"}
 ```
 
-Example staff approval: `{"status":"confirmed","assigned_driver":2}`.
+Example staff approval for a legacy request without a selected driver: `{"status":"confirmed","assigned_driver":2}`.
 
 ## Tests and deployment caveats
 
@@ -168,7 +192,7 @@ of the current status dictionary.
 
 `pickup_address` is required; omitted `return_address` defaults to pickup.
 Requests include `contact_phone`, `handling_notes` and read-only `history`.
-Staff `advance` accepts `staff_notes`; rejection requires `rejection_reason` and
+For legacy requests, staff `advance` accepts `staff_notes`; rejection requires `rejection_reason` and
 leaves the appointment booked. Each transition records actor, previous/new state,
 note and timestamp in the same transaction. Cancelling an appointment also records
 the automatic rejection of requested transport. Owners and clinic managers see
@@ -356,8 +380,7 @@ pickup_latitude/pickup_longitude and return_latitude/return_longitude. MockGeoco
 returns unknown rather than fabricating coordinates; clients may supply coordinates.
 MockRouter returns a straight-line estimate at 30 km/h, explicitly marked estimated;
 this is not a road route or live traffic prediction. OSRM/OpenRouteService scaffold
-fails closed until configured/implemented. Manual driver assignment remains required;
-the optional suggest-driver endpoint is not implemented.
+fails closed until configured/implemented. Owners select drivers directly. Staff handle legacy unassigned requests.
 
 WebSocket transport subscribers receive `{type: "location", id, lat, lng}` after
 commit, with token/role and active-trip checks before each delivery. Logout, revoked
@@ -407,6 +430,6 @@ payment/webhook headers. Postman public auth endpoints do not inherit a token.
 
 The Django API is hosted on Render and the React application on Vercel. Profile
 and pet thumbnails persist in the database. Routes provide time estimates and
-dispatchers assign drivers. PostgreSQL exercises slot, payment and stock races.
+owners select available drivers. PostgreSQL exercises slot, payment and stock races.
 Real Halyk settlement requires the clinic's bank contract and production terminal
 configuration. [Current release and operational settings](../README.md)

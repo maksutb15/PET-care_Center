@@ -1,6 +1,7 @@
 from drf_spectacular.utils import extend_schema_field
 from apps.core.contracts import MembershipSummary
-from apps.clinics.models import ClinicMembership
+from django.conf import settings
+from apps.clinics.models import Clinic, ClinicMembership
 from django.db import IntegrityError, transaction
 from apps.core.exceptions import EmailExists
 from django.contrib.auth import get_user_model, password_validation
@@ -46,13 +47,18 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
+    team_role = serializers.ChoiceField(
+        choices=[ClinicMembership.Role.STAFF, ClinicMembership.Role.TRANSPORT],
+        write_only=True, required=False,
+    )
+    clinic_id = serializers.IntegerField(min_value=1, write_only=True, required=False)
     code = serializers.RegexField(r"^[0-9]{6}\Z", write_only=True, required=False)
     email = serializers.EmailField(max_length=100)
     password = serializers.CharField(write_only=True, style={"input_type": "password"}, min_length=8, trim_whitespace=False)
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name", "password", "code"]
+        fields = ["id", "email", "first_name", "last_name", "password", "code", "team_role", "clinic_id"]
         read_only_fields = ["id"]
 
     def validate_email(self, value):
@@ -65,10 +71,31 @@ class RegistrationSerializer(serializers.ModelSerializer):
         password_validation.validate_password(value)
         return value
 
+    def validate(self, attrs):
+        if any(k in self.initial_data for k in ("role", "is_staff", "is_superuser")):
+            raise serializers.ValidationError("Use team_role to request an employee or driver account.")
+        if "team_role" in attrs:
+            clinics = Clinic.objects.filter(is_active=True)
+            if "clinic_id" in attrs:
+                clinics = clinics.filter(pk=attrs["clinic_id"])
+            clinic = clinics.order_by("pk").first()
+            if not clinic:
+                raise serializers.ValidationError({"clinic_id": "No active clinic is available."})
+            attrs["clinic_id"] = clinic.pk
+        return attrs
+
     def create(self, validated_data):
+        role = validated_data.pop("team_role", None)
+        clinic_id = validated_data.pop("clinic_id", None)
         try:
             with transaction.atomic():
-                return User.objects.create_user(**validated_data)
+                user = User.objects.create_user(**validated_data)
+                if role:
+                    ClinicMembership.objects.create(
+                        user=user, clinic_id=clinic_id, role=role,
+                        is_active=settings.OPEN_TEAM_REGISTRATION,
+                    )
+                return user
         except IntegrityError:
             if User.objects.filter(email__iexact=validated_data["email"]).exists():
                 raise EmailExists()

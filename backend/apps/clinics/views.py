@@ -12,6 +12,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from apps.booking.models import Appointment, TransportRequest, Service
+from apps.users.drivers import DriverListing, drivers_at
 from .models import Clinic, ClinicMembership
 from .serializers import ClinicSerializer, ClinicMembershipSerializer
 from .access import has_clinic_role, managed_clinic_ids, CLINIC_MANAGERS
@@ -83,6 +84,12 @@ class ClinicViewSet(viewsets.ModelViewSet):
             raise serializers.ValidationError("A different role already exists for this account. Contact the clinic administrator.")
         return Response({"active": membership.is_active})
 
+    @extend_schema(responses=DriverListing(many=True))
+    @action(detail=True, methods=["get"], url_path="transport-drivers")
+    def transport_drivers(self, request, pk=None):
+        drivers = drivers_at(self.get_object().pk, available=True).order_by("first_name", "last_name", "pk")
+        return Response(DriverListing(drivers, many=True).data, headers={"Cache-Control": "no-store"})
+
     @extend_schema(responses=DriverSummary(many=True))
     @action(detail=True, methods=["get"])
     def drivers(self, request, pk=None):
@@ -124,7 +131,7 @@ class ClinicViewSet(viewsets.ModelViewSet):
             "upcoming_appointments": upcoming.count(),
             "pending_transport": TransportRequest.objects.filter(
                 appointment__clinic=clinic, appointment__status=Appointment.Status.BOOKED,
-                status=TransportRequest.Status.REQUESTED,
+                status=TransportRequest.Status.REQUESTED, owner_selected=False,
             ).count(),
             "next_appointments": [
                 {"id": a.pk, "pet": str(a.pet_id), "starts_at": a.starts_at.isoformat(),

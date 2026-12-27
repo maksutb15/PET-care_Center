@@ -149,6 +149,11 @@ class CustomUser(AbstractBaseUser,PermissionsMixin):
         blank=True,
         null=True,
     )
+    phone = CharField(max_length=40, blank=True, default="")
+    vehicle_model = CharField(max_length=120, blank=True, default="")
+    vehicle_color = CharField(max_length=60, blank=True, default="")
+    license_plate = CharField(max_length=32, blank=True, default="")
+    accepting_requests = BooleanField(default=False)
     portrait = TextField(blank=True, default='')
     backup_code_digest = CharField(max_length=64, blank=True, default='', editable=False)
     preferred_language = CharField(

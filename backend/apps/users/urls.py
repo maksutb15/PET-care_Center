@@ -1,4 +1,5 @@
 from django.urls import path
+from .drivers import DriverProfileView
 from .views import MailStatusView
 from .backup_codes import BackupCodeView, BackupResetView
 from .recovery import RequestRecoveryHelp, RecoveryQueue, CloseRecoveryRequest, IssueRecoveryCode, UseRecoveryCode
@@ -8,6 +9,7 @@ from .views import RegisterView, LoginView, LogoutView, MeView, InvitationViewSe
 router = DefaultRouter()
 router.register("invitations", InvitationViewSet, basename="invitation")
 urlpatterns = [
+    path("auth/driver-profile/", DriverProfileView.as_view()),
     path("auth/backup-code/", BackupCodeView.as_view()),
     path("auth/password-reset/backup/", BackupResetView.as_view()),
     path("auth/mail-status/", MailStatusView.as_view()),
